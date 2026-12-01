@@ -106,6 +106,8 @@ The **Bindings** tab has two views:
 | **Project** | The project's name, README, and tags. |
 | **Asset** | The uploaded file of a reference object, such as an image, video, or 3D model file. |
 | **3D** | A part studio or assembly's 3D model, as built at the page's source. See [Showing 3D Models](#showing-3d-models). |
+| **Figure** | A figure drawn as an image, as it is at the page's source. See [Showing Figures](#showing-figures). |
+| **View** | One of an object's views, such as its tree, block, or Gantt view, drawn as an image. See [Showing Object Views](#showing-object-views). |
 | **History** | One object's value at each commit that changed it. |
 
 Selection options for **List** and **Number** bindings:
@@ -155,6 +157,7 @@ function render(davinci) {
 | `davinci.format` | Formatting helpers: `value`, `number`, `percent`, `delta`, and `date`. Each returns an em dash for missing values. |
 | `davinci.asset(key)` | Loads the file of an **Asset** binding. See [Showing Files From References](#showing-files-from-references). |
 | `davinci.geometry(key)` | Loads the meshes of a **3D** binding. See [Showing 3D Models](#showing-3d-models). |
+| `davinci.figure(key)` | Loads the drawing of a **Figure** or **View** binding. See [Showing Figures](#showing-figures). |
 | `davinci.openObjects(ids)` | Opens objects or Task Cards in the editor from a click. See [Opening Objects In The Editor](#opening-objects-in-the-editor). |
 | `davinci.objectUrl(ids)` | The editor URL that opens those objects, as text, or `null` when object links are off. |
 | `davinci.openPage(id)` | Opens another published page of the project from a click. See [Linking To Other Pages](#linking-to-other-pages). |
@@ -241,6 +244,43 @@ Materials used by the model are applied from their current color and finish, so 
 
 <Warning>Anyone who can view the page can download the meshes of its 3D models, because the browser receives them to draw the model. Check before binding confidential CAD to a public or secret-link page.</Warning>
 
+### Showing Figures
+
+A page can show any [figure](/pages/modeling/objects/figure) in the project, drawn the way the figure view draws it. Add a **Figure** binding and choose the figure, or drag it from the Model tree, then add an image for it to the HTML:
+
+```html
+<img data-davinci-figure="layout" alt="System layout">
+```
+
+No script is needed. The image is filled in when data arrives, redrawn whenever the data refreshes, and scaled to fit its container. On an element other than `<img>`, the drawing is added inside it. If the figure cannot be drawn, the element gets a `data-figure-error` attribute with the reason, which page CSS can use to show a placeholder.
+
+To work with the drawing in the script, use `davinci.figure(key)`. It resolves to the drawing's `url` (an SVG for an `<img>`), its `blob`, and its natural `width` and `height` in pixels, and it rejects when the binding has an error.
+
+In the editor, figures are drawn from the live model, and a figure is redrawn only when an object it shows changes. A published page shows the figure as drawn for the commit it shows. Davinci draws it when the page is published and again when the page rebuilds after a commit, so a published page never shows uncommitted changes.
+
+Figures on pages are images: clicking a node does not open or select it.
+
+### Showing Object Views
+
+A **View** binding draws one of an object's own views without making a figure first. Choose the object, or drag it from the Model tree, then choose the view and its settings. Only the views the object offers are listed:
+
+| View | Settings |
+| --- | --- |
+| **Tree** | Depth, orientation, and labels. |
+| **Block** | Depth, relationships, labels, line labels and routing, and port names. |
+| **Interface** | Labels, line labels and routing, and port and linkage names. |
+| **Traceability** | Relationships, labels, and line labels and routing. |
+| **Activity** | Orientation, layout, endpoints, swimlanes, and whether flows, items, and performers show. |
+| **Sequence** | Labels. |
+| **State** | Orientation, documentation, conditions, and which transitions show. |
+| **Rollup** | Orientation, and whether the equation, parent, and value show. |
+| **Gantt** | Depth, time scale, start and end dates, the task list, and bar labels. |
+| **Risk Matrix** | The lowest criticality to show. |
+| **Allocation Matrix** | Depth, relationships, row and column types, and display options. |
+| **Pie** | Depth. |
+
+Depths go up to 10. Settings you leave unset match the view's tab: Tree, Block, Allocation Matrix, and Pie show 3 levels, and Gantt uses the depth and scale set on the task's own Gantt view. The view is drawn the way a figure with the same settings would be, and it shows, refreshes, and publishes exactly like a **Figure** binding: use `data-davinci-figure` or `davinci.figure(key)` with the binding's key. Other settings can be set in the JSON view under the binding's `options`.
+
 ### Opening Objects In The Editor
 
 A page can link to model objects and Task Cards so that clicking the link opens them as tabs in the Davinci editor, on the branch the page shows, with the first one focused. Add the object ids to any element with `data-davinci-objects`:
@@ -309,7 +349,7 @@ Enabled libraries load before the page script. Other libraries cannot be loaded.
 
 Pages run in an isolated frame, both in the editor preview and when published. In practice this means:
 
-- A page cannot make network requests or load anything from outside Davinci: no `fetch`, external scripts, stylesheets, images, or fonts. Use bindings for data, **Asset** and **3D** bindings for files and models, and the [built-in libraries](#libraries) for charts, math, and 3D. Inline `data:` images are allowed.
+- A page cannot make network requests or load anything from outside Davinci: no `fetch`, external scripts, stylesheets, images, or fonts. Use bindings for data, **Asset**, **3D**, **Figure**, and **View** bindings for files, models, and diagrams, and the [built-in libraries](#libraries) for charts, math, and 3D. Inline `data:` images are allowed.
 - A page cannot reach the Davinci app, open popups or new windows, submit forms, embed frames, or navigate away. The one exception is [object links](#opening-objects-in-the-editor), which ask Davinci to open objects in the editor after a click.
 - `localStorage`, `sessionStorage`, and cookies work only in memory and are cleared whenever the page reloads.
 
