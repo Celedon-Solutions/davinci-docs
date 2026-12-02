@@ -269,7 +269,7 @@ A **View** binding draws one of an object's own views without making a figure fi
 | **Tree** | Depth, orientation, and labels. |
 | **Block** | Depth, relationships, labels, line labels and routing, and port names. |
 | **Interface** | Labels, line labels and routing, and port and linkage names. |
-| **Traceability** | Relationships, labels, and line labels and routing. |
+| **Traceability** | Depth, direction, whether children are followed, relationships, labels, and line labels and routing. |
 | **Activity** | Orientation, layout, endpoints, swimlanes, and whether flows, items, and performers show. |
 | **Sequence** | Labels. |
 | **State** | Orientation, documentation, conditions, and which transitions show. |
@@ -279,7 +279,20 @@ A **View** binding draws one of an object's own views without making a figure fi
 | **Allocation Matrix** | Depth, relationships, row and column types, and display options. |
 | **Pie** | Depth. |
 
-Depths go up to 10. Settings you leave unset match the view's tab: Tree, Block, Allocation Matrix, and Pie show 3 levels, and Gantt uses the depth and scale set on the task's own Gantt view. The view is drawn the way a figure with the same settings would be, and it shows, refreshes, and publishes exactly like a **Figure** binding: use `data-davinci-figure` or `davinci.figure(key)` with the binding's key. Other settings can be set in the JSON view under the binding's `options`.
+Depths go up to 10. Settings you leave unset match the view's tab: Tree, Block, Allocation Matrix, and Pie show 3 levels, and Gantt uses the depth and scale set on the task's own Gantt view. Block also draws the objects related to its blocks, using the project's own relationship types unless you list others. Traceability follows outgoing relationships 3 steps without children, the way the Traceability tab does; references are not drawn. The view is drawn the way a figure with the same settings would be, and it shows, refreshes, and publishes exactly like a **Figure** binding: use `data-davinci-figure` or `davinci.figure(key)` with the binding's key. Other settings can be set in the JSON view under the binding's `options`.
+
+### Viewing Images Up Close
+
+Every image on a page opens in a viewer when clicked, including figures, object views, PNGs, and SVG files. No code is needed, and it works in the editor preview, on published pages, and in exported pages. The viewer covers the page and opens with the image fitted to it:
+
+- Scroll, pinch, or use the toolbar or the **+** and **-** keys to zoom toward the pointer. Double-click switches between the fitted size and actual size.
+- Drag, or use the arrow keys, to pan. While the image is bigger than the page, a minimap in the corner shows where you are; click or drag it to move.
+- **Fit**, **Fit width**, and **1:1** reset the view. Press **0** to fit and **1** for actual size.
+- Click the **X**, press Escape, or click outside the image to close it.
+
+An image does not open when it is inside a link, a button, or an object or page link, when the page's CSS gives it a different cursor, or when the page's own click handler calls `event.preventDefault()`. To turn the viewer off for an image or everything inside an element, add `data-davinci-zoom="off"`.
+
+Inline `<svg>` charts and `<canvas>` elements are often interactive, so they open only when they or an element around them has `data-davinci-zoom`. An inline SVG opens as a snapshot that leaves out styles from the page's CSS, and a 3D canvas may appear blank. In the script, `davinci.viewImage(source)` opens a URL, a `Blob`, an `<img>`, an `<svg>`, or a `<canvas>`, and returns a function that closes the viewer.
 
 ### Opening Objects In The Editor
 
@@ -475,6 +488,7 @@ The published page opens with a header showing the page name and project, the br
 
 - **Data**: a panel listing every binding with the objects and values it resolved to, the branch, the commit, and any pinned commits.
 - **Print**: prints the page.
+- **Export**: downloads the page as standalone HTML. Shown only to people who can publish the project's pages. See [Exporting A Page](#exporting-a-page).
 - **Out of date**: shown when the branch has commits newer than the page's last update.
 
 If a binding could not be resolved, the page shows whatever its script renders for an error, usually a placeholder, and the **Data** panel marks the binding as unresolved. The detailed problem messages are shown only to editors, in the Publishing section.
@@ -498,6 +512,42 @@ The **Publish** button reads **Published** when the published page is up to date
 To stop sharing a page, click **Unpublish** in the Publishing section. The published view and its link stop working, and its stored update history is deleted. The page stays in the project.
 
 <Note>Deleting a page does not unpublish it. Once the deletion is committed, viewers of that branch no longer see the page, but the publication remains. Unpublish the page first to remove it completely.</Note>
+
+### Exporting A Page
+
+You can download a published page as standalone HTML that runs without Davinci, for example to host it on another web server, attach it to a report, or archive a design review.
+
+**Who can export:** people with the **Publish Pages** permission. Every export is recorded in the audit log with the branch, commit, and packaging.
+
+**How to export:** either click **Download Standalone HTML** in the Publishing section of the page editor's Settings tab, or click **Export** in the header of the published page. The export comes from the published version of a branch: the editor's branch when it is published, otherwise the default branch. In the published view, it comes from the branch you are viewing.
+
+**What the export includes:**
+
+- The page's HTML, script, and CSS, and the [libraries](#libraries) it uses, all inlined. KaTeX fonts are inlined too.
+- The data of every binding, frozen at the published commit, and the update history used by [charts over time](#charting-a-value-over-time).
+- Files from references, 3D models, and figure and object view drawings.
+
+**Header:** the file starts with a comment naming the page, the project and its owner, the branch, the commit, when the page was built, when it was exported and by whom, and the Davinci address and version it came from. The same details are in a `davinci-export` JSON block in the page head, for scripts that read them.
+
+**Packaging:**
+
+| Choice | What you get |
+|---|---|
+| **Automatic** (default) | A single HTML file, unless the page shows a video or more than 50 MB of files and 3D models. Then it uses HTML plus a media folder. |
+| **Single HTML file** | One file with everything inside it. It opens anywhere, including straight from disk. |
+| **HTML + media folder (.zip)** | A zip with a folder holding the HTML and a `media` folder for files and 3D models. Figure drawings stay inside the HTML. |
+
+<Warning>The HTML + media folder export must be served from a web server, for example `python3 -m http.server` in the unzipped folder. Browsers block a page opened from disk from reading files next to it, so the page shows an error for each file instead.</Warning>
+
+The download is named after the page and the first eight characters of the commit, for example `q3-power-budget-3f9c2d1e.html` or `q3-power-budget-3f9c2d1e.zip`.
+
+**What changes in an export:**
+
+- The data never refreshes. The page renders once from the exported data, so anything that waits for `davinci.onUpdate` to bring new data never happens.
+- [Object links](#opening-objects-in-the-editor) and [page links](#linking-to-other-pages) are turned off and report that exported pages can't open Davinci.
+- The page runs as the whole document rather than in a sandboxed frame. Its content security policy blocks network requests; an HTML + media folder export may only read its own media folder.
+
+If a figure or object view binding has no drawing for the published commit yet, the export stops and lists those bindings. Wait for the published page to finish updating, or click **Retry Update** in the Publishing section, then export again.
 
 ## Pages And The Agent
 
