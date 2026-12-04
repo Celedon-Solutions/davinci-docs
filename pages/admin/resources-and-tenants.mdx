@@ -112,7 +112,7 @@ Selecting an organization row opens a six-tab detail modal:
 
 ### Organization Billing, AI Funding, And Storage Grace
 
-When the organization's entitlements allow it to pay for AI usage (`Organization AI Funding` in System Settings or an organization entitlement group/override), the **Billing** tab exposes:
+When the organization's entitlements allow it to pay for AI usage (`org.aiFunding`, from the `org_base` group or the organization's own groups and overrides), the **Billing** tab exposes:
 
 - **Adjust Credit Balance** — **Add** or **Deduct** USD on the organization's Credit Balance with a required reason.
 - **Organization Pays for AI Usage** — toggle whether AI usage in the organization's projects is billed to the organization (`org`) or to individual members (`members`).
@@ -144,9 +144,9 @@ Select **Add Tenant**, enter a **Name**, and choose:
 - **Team (shared AI pool, seats, & organizations)** for a group-managed tenant.
 - **Individual** for independently managed accounts.
 
-You can optionally select or enter an **Initial Owner / Admin** (who is moved into the tenant as `tenant_admin` with an initial organization created automatically). When trial creation is enabled for a Team tenant, check **Create as trial group** to configure:
+You can optionally select or enter an **Initial Owner / Admin** (who is moved into the tenant as `tenant_admin` with an initial organization created automatically). On deployments with payments enabled, a Team tenant can be created as a trial: check **Create as trial group** to configure:
 
-- **Trial Duration (days)** within the deployment's maximum limit.
+- **Trial Duration (days)**, up to the deployment's `TRIAL_MAX_DAYS` (90 unless changed). The trial can later be extended, but not past that many days from when it started.
 - **Included Usage per Month (USD)**.
 - **Seat Limit** and **Organization Limit**.
 - **Reason** (internal note).

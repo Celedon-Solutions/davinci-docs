@@ -19,25 +19,28 @@ The read-only Infrastructure section shows the deployment domain, Davinci versio
 
 ## Feature Flags
 
-The Feature Flags section on the Settings page controls deployment-wide access and integration switches:
+The Feature Flags section on the Settings page controls deployment-wide sign-up policy:
 
-- **Disable Public Sign-up** prevents users from registering themselves.
-- **Admin-Provisioned Only** restricts platform access to admin-created accounts. Pair it with **Disable Public Sign-up** when self-service registration must be blocked.
-- **Enable Bridge Access** permits bridge relay connections for external integrations.
-- **Enable API Keys** permits Personal Access Tokens and API-key authentication across the deployment.
+- **Disable Public Sign-up** stops people creating their own account with a password or through Google or Onshape sign-in. Existing accounts keep signing in with any method, and an admin can still create accounts.
+- **Admin-Provisioned Only** includes everything **Disable Public Sign-up** does, and lets only admins reset passwords: the login page hides **Forgot password** and the reset request is refused. Admins reset passwords from [User Access](/pages/admin/user-access).
+
+Neither setting blocks SSO or LDAP. A first sign-in through either creates the account, for anyone the provider's **Allowed Groups** let in. To limit who that can be, set the provider's allowed groups. With no allowed groups, everyone in the directory can sign in.
+
+| | Disable Public Sign-up | Admin-Provisioned Only |
+|---|---|---|
+| Create an account with a password | Blocked | Blocked |
+| First sign-in with Google or Onshape | Blocked | Blocked |
+| First sign-in with SSO or LDAP | Allowed by allowed groups | Allowed by allowed groups |
+| Forgot password | Allowed | Blocked |
+| Admin creates a user or resets a password | Allowed | Allowed |
 
 <Info>
-Product and modeling feature entitlements (such as Scratch Pad, Journeys, CAD Objects, Onshape Connect, Personal Access Tokens, Simulation options, and project/collaborator limits) are managed through [Entitlement Groups](/pages/admin/groups-and-entitlements) (`/admin/~/groups`, where the `base` group sets the system baseline for all users) and per-user or per-organization [overrides](/pages/admin/groups-and-entitlements#overrides).
+Product and modeling feature entitlements (such as Journeys, Git Sync, the Davinci Bridge, Onshape Connect, Personal Access Tokens, Simulation options, and project/collaborator limits) are managed through [Entitlement Groups](/pages/admin/groups-and-entitlements) (`/admin/~/groups`, where the `base` group sets the system baseline for all users) and per-user or per-organization [overrides](/pages/admin/groups-and-entitlements#overrides).
 </Info>
 
-### API-Key Kill Switch
+### Turning Off Personal Access Tokens
 
-Disabling **Enable API Keys** is a deployment-wide credential kill switch. Individual user or group entitlements do not override it.
-
-To allow programmatic access, both must be enabled:
-
-1. The global **Enable API Keys** toggle on `/admin/~/settings`.
-2. The user's resolved **Personal Access Tokens** entitlement under [Entitlement Groups or User Entitlements](/pages/admin/user-access#entitlements).
+Personal access tokens are controlled only by the `auth.personalAccessTokens` entitlement. To turn them off for everyone, set it to **Off** on the `base` group; to turn them off for one user, set a per-user [override](/pages/admin/user-access#entitlements). Within about 30 seconds, the affected users' existing tokens stop authenticating and new tokens cannot be created. Users can still see and revoke their tokens.
 
 See [Personal Access Tokens](/pages/api/personal-access-tokens) for user-facing credential guidance.
 
@@ -181,13 +184,11 @@ The OAuth section registers a provider (**Google**, **GitHub**, or **Microsoft**
 
 The **New User Defaults** section configures accounting, funding, and storage defaults for newly provisioned accounts and deployment-wide usage display:
 
+- **Web Search On by Default** — whether new agent conversations start with web search on. It applies to every user, existing ones included, who has not chosen in their own settings. Off by default; turn it on where agents may reach the internet.
 - **Free Plan Included Usage (USD)** — one-time Included Usage gift (in USD) granted to new users on the deployment's LLM keys.
 - **Default User On-Demand Limit (USD per period)** — on-demand usage allowed per period after a user's credit balance runs out (leave blank to disable on-demand usage for new users, or toggle **Unlimited**).
 - **Usage Period Reset** — configures the **Day of Month** (`1`–`31`), **Hour (0–23)**, and **Timezone** when internal on-demand balances and member spend limits reset (short months reset on their last day).
-- **Organization AI Funding** — controls whether organizations can pay for AI usage in their projects:
-  - `Off: members always pay`
-  - `Organizations can pay from their credit balance and on-demand usage`
-  - `Organizations can also use their own provider API keys`
+- **Organization AI Funding** — points to the **Org Base** group. Whether organizations can pay for AI usage in their projects is the entitlement `org.aiFunding`, and whether they can use their own provider API keys is `org.aiProviderKeys`. Set them on `org_base` for every organization, or on an organization's groups or overrides for some. See [Groups And Entitlements](/pages/admin/groups-and-entitlements).
 - **Show Included Usage as Percentage** — when enabled, shows users their Included Usage as a percentage of their plan's allocation rather than a dollar amount (while accounting continues to track usage in dollars).
 - **LLM Price Margin** — gross margin fraction in `[0, 1)` applied to raw provider cost (`price = cost / (1 - margin)`). Set to `0.0` for no markup, or e.g. `0.2` for a 20% gross margin.
 - **Default Storage Amount** — default storage limit for new users in GB (leave blank for unlimited).
