@@ -484,12 +484,13 @@ Switching to another visibility option deletes the secret link.
 
 ### What Viewers See
 
-The published page opens with a header showing the page name and project, the branch, and when the page was last updated. The header also has:
+The published page opens with a header showing the Davinci logo, which links to [davinci-app.com](https://davinci-app.com), the page name and project, the branch, and when the page was last updated. The header also has:
 
 - **Data**: a panel listing every binding with the objects and values it resolved to, the branch, the commit, and any pinned commits.
 - **Print**: prints the page.
-- **Export**: downloads the page as standalone HTML. Shown only to people who can publish the project's pages. See [Exporting A Page](#exporting-a-page).
 - **Out of date**: shown when the branch has commits newer than the page's last update.
+
+Every page ends with a small Davinci logo and the line **Made in Davinci**. It appears in the editor preview, on the published page, and in exports.
 
 If a binding could not be resolved, the page shows whatever its script renders for an error, usually a placeholder, and the **Data** panel marks the binding as unresolved. The detailed problem messages are shown only to editors, in the Publishing section.
 
@@ -519,7 +520,7 @@ You can download a published page as standalone HTML that runs without Davinci, 
 
 **Who can export:** people with the **Publish Pages** permission. Every export is recorded in the audit log with the branch, commit, and packaging.
 
-**How to export:** either click **Download Standalone HTML** in the Publishing section of the page editor's Settings tab, or click **Export** in the header of the published page. The export comes from the published version of a branch: the editor's branch when it is published, otherwise the default branch. In the published view, it comes from the branch you are viewing.
+**How to export:** click **Download Standalone HTML** in the Publishing section of the page editor's Settings tab. The export comes from the published version of a branch: the editor's branch when it is published, otherwise the default branch.
 
 **What the export includes:**
 
@@ -545,6 +546,7 @@ The download is named after the page and the first eight characters of the commi
 
 - The data never refreshes. The page renders once from the exported data, so anything that waits for `davinci.onUpdate` to bring new data never happens.
 - [Object links](#opening-objects-in-the-editor) and [page links](#linking-to-other-pages) are turned off and report that exported pages can't open Davinci.
+- The published page's header sits fixed above the page, with the Davinci logo, the page name and project, the branch, when the page was last updated, **Out of date** when it was, and **Print**. It has no **Data** panel.
 - The page runs as the whole document rather than in a sandboxed frame. Its content security policy blocks network requests; an HTML + media folder export may only read its own media folder.
 
 If a figure or object view binding has no drawing for the published commit yet, the export stops and lists those bindings. Wait for the published page to finish updating, or click **Retry Update** in the Publishing section, then export again.
