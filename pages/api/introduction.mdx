@@ -44,6 +44,8 @@ pip install celedon-davinci-sdk
 
 </CodeGroup>
 
+The SDKs are in beta, starting at version 0.2.0. SDK versions are numbered separately from the API's `/v2` route version.
+
 Use the SDKs for application code and longer-running automation. Use raw HTTP for simple scripts, debugging, or environments where installing an SDK is not practical. The generated API reference includes both HTTP examples and SDK examples for each endpoint.
 
 ## Personal Access Tokens
@@ -162,7 +164,7 @@ JSON errors use a consistent envelope:
 }
 ```
 
-Common error codes include `MISSING_AUTH`, `INVALID_API_KEY`, `INSUFFICIENT_SCOPES`, `PROJECT_NOT_FOUND`, `OBJECT_NOT_FOUND`, `FILE_NOT_FOUND`, `RATE_LIMITED`, `PROJECT_NOT_READY`, and `SERVICE_UNAVAILABLE`.
+Common error codes include `MISSING_AUTH`, `INVALID_API_KEY`, `PERSONAL_ACCESS_TOKENS_NOT_ENABLED` (403: personal access tokens are turned off for the token's owner), `INSUFFICIENT_SCOPES`, `PROJECT_NOT_FOUND`, `OBJECT_NOT_FOUND`, `FILE_NOT_FOUND`, `RATE_LIMITED`, `PROJECT_NOT_READY`, and `SERVICE_UNAVAILABLE`.
 
 ## Rate Limits
 

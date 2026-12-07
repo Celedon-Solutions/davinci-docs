@@ -11,7 +11,7 @@ Every entitlement is one of three kinds:
 
 | Kind | Values | Example |
 |---|---|---|
-| **Feature** | On or Off | `plugin.fea` turns on the FEA simulation plugin |
+| **Feature** | On or Off | `org.customRoles` lets an organization define its own roles |
 | **Limit** | A number or Unlimited | `user.projects.max` caps how many projects a user owns |
 | **Option** | One value from a ranked list | `llm.profile` selects the user's [LLM profile](/pages/admin/llm-control-plane#profiles-and-routing) |
 
@@ -21,12 +21,14 @@ Entitlements are evaluated on every request, so changes take effect without rest
 
 | Goal | Where |
 |---|---|
-| Change the default for every user | **Groups** → `base` |
-| Give a set of users or organizations different values | **Groups** → **New group**, then add each member from their **Entitlements** tab |
-| Change one user | **Users** → user → **Entitlements** tab → override |
-| Change one organization | **Organizations** → organization → **Entitlements** tab → override |
-| Give a time-limited upgrade | User's **Entitlements** tab → **Trial**, or an admin membership with an end date |
-| Switch between full and read-only seats | User's **Entitlements** tab → **Seat type** |
+| Change the default for every user | **Groups** → **Base** |
+| Change the default for every organization | **Groups** → **Org Base** |
+| Give a set of users or organizations different values | **Groups** → **New group**, then **Add to group** on each member's **Entitlements** tab |
+| Change one user | **Users** → user → **Entitlements** tab → flip a feature or set a limit |
+| Change one organization | **Organizations** → organization → **Entitlements** tab → flip a feature or set a limit |
+| Give a time-limited upgrade | **Entitlements** tab → **Add to group** with an end date, or **Trial** on deployments with payments enabled |
+| Switch between full and read-only seats | User's **Entitlements** tab → **Seat** |
+| Check or replace the license | **License** (`/admin/~/license`) |
 
 ## How A Value Is Decided
 
@@ -60,55 +62,56 @@ Three consequences matter in practice:
 
 ## Groups
 
-Open **Administration → Groups** (`/admin/~/groups`). The table shows each group's name and key, who it applies to, who manages it, its active member count, and a summary of the values it sets.
+Open **Administration → Groups** (`/admin/~/groups`). Each row shows the group's name and key, whether it applies to **Users** or **Organizations**, who manages it (**Everyone**, **Plan**, or **Manual**), how many values it sets, and its member count. Filter the list with **All**, **Users**, or **Organizations**. Link to a group directly with `/admin/~/groups?group=<key>`; group names on a user's or organization's **Entitlements** tab use these links.
 
 ### Group Types
 
-| Managed by | Groups | Members added by | Can archive |
+| Badge | Groups | Members added by | Can archive |
 |---|---|---|---|
-| **System** | `base` | Every user joins automatically when the account is created | No |
-| **Billing** | Plan groups such as `core`, `max`, `team`, and `org_owner` | The billing module when a subscription starts or changes. Tenant members join `team` | No |
-| **Admin** | Groups you create, such as `pilots` or `power_users` | Administrators, from a user's or organization's **Entitlements** tab | Yes |
+| **Everyone** | `base` (every user) and `org_base` (every organization) | Nobody: every user belongs to `base` and every organization to `org_base`, so neither has a member list | No |
+| **Plan** | Plan groups such as `core`, `max`, `team`, and `org_owner` | The billing module when a subscription starts or changes. Tenant members join `team` | No |
+| **Manual** | Groups you create, such as `pilots` or `power_users` | Administrators, with **Add to group** on a user's or organization's **Entitlements** tab | Yes |
 
-You can edit the values of every group, including `base` and plan groups. Billing never overwrites your edits to a plan group.
+You can edit the values of every group, including `base`, `org_base`, and plan groups. Billing never overwrites your edits to a plan group.
 
 <Warning>
-Editing `base` changes the default for every user in the deployment who does not have a more permissive group or an override.
+Editing `base` changes the default for every user in the deployment who does not have a more permissive group or an override. Editing `org_base` does the same for every organization.
 </Warning>
 
 ### Create A Group
 
 1. Select **New group**.
-2. Enter a **Key**: lowercase letters, digits, `.`, `_`, or `-`. The key cannot be changed or reused, even after archiving.
-3. Enter a **Name** and an optional **Description**.
-4. Choose **Applies to**: **Users** or **Organizations**. This cannot be changed later. Organization groups can hold only the keys marked for organizations in the tables below.
-5. Select **Create**. The group opens for editing.
+2. Enter a **Name**. The **Key** fills in from the name; edit it if needed (lowercase letters, digits, `.`, `_`, or `-`). The key cannot be changed or reused, even after archiving.
+3. Choose **Applies to**: **Users** or **Organizations**. This cannot be changed later. Organization groups can hold only the keys marked for organizations in the tables below.
+4. Select **Create group**. The group opens for editing.
 
 ### Edit A Group
 
-Select a group row to open it. The editor has three sections, **Limits**, **Options**, and **Features**, and every row shows:
+Select a group to open it. The **Name** and **Description** save when you leave the field. The **Entitlements** tab lists every limit, option, and feature the group can set:
 
-- The key, its description, and its catalog default.
-- **Effective Value**: what members receive from this group combined with `base`, labeled **Set on group**, **From base**, or **Catalog default**. Other groups a member belongs to are not included in this preview.
-- **Group Setting**: **Catalog default** leaves the key unset in this group. For limits, choose **Custom limit** and enter a number, or choose **Unlimited**. For features, choose **On** or **Off**.
+- **Set here**: the group sets the key. Features show a full switch.
+- **Inherited**: the group leaves the key alone. The row is dimmed at the value members fall back to, marked **From Base** when `base` sets it, or blank for the catalog default.
+- **All** / **Set here** filters the list to the keys this group changes.
 
-Select **Save group** to apply the changes. Archiving an admin group stops all of its memberships from counting.
+Flip a feature's switch, or select a row and use **Set here** or **Unlimited** for a limit or option. Because a change applies to every member, it first opens a confirmation under the row with the old and new value and **Applies to** *members*. Select **Apply** to save it; the toast offers **Undo**. Select a row's **Inherit** to remove the group's value. Saves are rejected if someone else changed the group since you opened it.
+
+Select **Archive group** at the bottom of a manual group to archive it; confirm in place. Its memberships stop counting.
 
 ### Memberships
 
-Members are added from the member's own page rather than from the group: open a user or organization, go to its **Entitlements** tab, choose the group, optionally set an end date, and select **Add admin membership**. The group's **Members** section lists everyone in it.
+Members are added from the member's own page rather than from the group: open a user or organization, go to its **Entitlements** tab, select **Add to group**, choose the group, and optionally set an end date. The group's **Members** tab lists everyone in it.
 
 A subject can belong to the same group through several sources at once. Each source is added and removed independently, so removing an admin grant does not remove a billing membership in the same group.
 
-| Source | Added when | Ends when |
+| Badge | Added when | Ends when |
 |---|---|---|
-| **Default group** | The account is created (`base`) | Never |
-| **Billing plan** | A subscription starts or changes | The billing provider reports the subscription ended |
-| **Admin grant** | An administrator adds it | An administrator removes it, its end date passes, or the user subscribes to or cancels a plan |
-| **Trial** | An administrator grants a trial | The trial's end date passes, or an administrator revokes it |
-| **Tenant membership** | The user joins a tenant (`team`) | The user leaves the tenant |
+| **Everyone** | The account is created (`base`) | Never |
+| **Plan** | A subscription starts or changes | The billing provider reports the subscription ended |
+| **Manual** | An administrator selects **Add to group** | An administrator removes it, its end date passes, or the user subscribes to or cancels a plan |
+| **Trial** | An administrator starts a trial | The trial's end date passes, or an administrator ends it |
+| **Tenant** | The user joins a tenant (`team`) | The user leaves the tenant |
 
-Davinci warns users before trials and timed admin grants end.
+Davinci warns users 7, 3, and 1 days before a trial or a manual membership with an end date ends, and tells them when a manual membership has ended. Organizations' memberships end without a notice.
 
 ## What You Can Set
 
@@ -118,7 +121,6 @@ The tables below list every key that a group or override can set. The **Notes** 
 - **Licensed**: also requires the deployment license or tenant subscription to include it.
 - **Full seat**: always Off for read-only seats.
 - **Org decides**: resolves from the organization in organization-owned projects.
-- **Self-service**: users can opt in from their own settings when no group or override sets the key.
 
 ### Limits
 
@@ -138,16 +140,7 @@ The tables below list every key that a group or override can set. The **Notes** 
 
 | Key | Controls | Default | Notes |
 |---|---|---|---|
-| `plugin.cad.basic` | Basic 3D CAD modeling and viewing | On | Both · Full seat · Org decides |
-| `plugin.cad.advanced` | Advanced CAD modeling and assemblies | On | Both · Licensed · Full seat · Org decides |
-| `plugin.ecad.basic` | Basic schematic capture and PCB layout | On | Both · Full seat · Org decides |
-| `plugin.ecad.advanced` | Advanced multi-layer PCB routing and analysis | On | Both · Licensed · Full seat · Org decides |
-| `plugin.fea` | FEA simulation plugin | On | Both · Licensed · Full seat · Org decides |
-| `integration.onshape` | Onshape integration | On | Users · Licensed · Full seat |
-| `integration.matlab` | MATLAB and Simulink execution | On | Both · Licensed · Full seat · Org decides |
 | `integration.mcp` | Model Context Protocol connections | On | Users · Full seat |
-| `bridge.access` | Local desktop bridge relay | On | Users · Full seat |
-| `runner.gpu` | GPU-accelerated runner execution | On | Both · Licensed · Full seat · Org decides |
 | `runner.remotePools` | Remote execution runner pools | On | Orgs · Licensed · Full seat |
 
 ### Access And Security Features
@@ -155,27 +148,18 @@ The tables below list every key that a group or override can set. The **Notes** 
 | Key | Controls | Default | Notes |
 |---|---|---|---|
 | `auth.mfa` | Multi-factor authentication (TOTP) | On | Users |
-| `auth.apiKeys` | Programmatic API keys | On | Users · Full seat |
-| `auth.personalAccessTokens` | [Personal access tokens](/pages/api/personal-access-tokens) for CLI and API access | On | Users · Full seat |
-| `auth.serviceAccounts` | Automated service accounts | On | Users · Licensed · Full seat |
-| `org.customRoles` | Custom role definitions in organizations | On | Orgs · Licensed · Full seat |
-| `org.groups` | Admin-managed access groups in organizations | On | Orgs · Licensed · Full seat |
+| `auth.personalAccessTokens` | [Personal access tokens](/pages/api/personal-access-tokens) for CLI and API access. Off stops existing tokens too | On | Users |
+| `org.customRoles` | Creating and editing an organization's custom roles. Off keeps its existing custom roles working, and they can still be deleted | On | Orgs · Licensed · Full seat |
 | `audit.log` | Audit log recording and viewing | On | Orgs · Licensed |
-| `audit.export` | Audit log export and streaming | On | Orgs · Licensed |
 
-The per-user `auth.personalAccessTokens` value does not override the deployment-wide **Enable API Keys** switch in [System Settings](/pages/admin/system-settings-authentication). Both must allow access.
+A read-only seat keeps its personal access tokens, but they can only do what a read-only seat can.
 
 ### AI And Usage Features
 
 | Key | Controls | Default | Notes |
 |---|---|---|---|
-| `ai.byoKeys` | Bring-your-own LLM provider API keys | On | Both · Full seat · Org decides |
-| `ai.orgKeys` | Organization-supplied LLM provider keys; also turns on `usage.orgFunding` | On | Orgs |
-| `ai.privateProviders` | Private or self-hosted LLM endpoints | On | Orgs · Licensed · Full seat |
-| `ai.governance` | AI model governance and policy controls | On | Orgs · Licensed |
-| `usage.orgFunding` | Organization-funded AI usage in organization projects | On | Orgs |
-| `usage.tracking` | Metering and usage analytics | On | Both · Org decides |
-| `usage.budgets` | Spend budgets and on-demand limits | On | Both · Org decides |
+| `org.aiProviderKeys` | The organization can use its own AI provider API keys in its projects; also turns on `org.aiFunding` | Off | Orgs |
+| `org.aiFunding` | The organization can pay for AI usage in its projects from its credit balance and on-demand limit. Set it on `org_base` to allow every organization | Off | Orgs |
 
 ### Ownership Features
 
@@ -191,57 +175,98 @@ Rollout features are temporary switches for features that are still being releas
 
 | Key | Controls | Default | Notes |
 |---|---|---|---|
-| `rollout.scratchPad` | Scratch Pad workspace panel | Off | Users · Self-service |
-| `rollout.journeys` | Journeys object type | Off | Users · Self-service |
-| `rollout.cadObjects` | CAD objects in the project tree | Off | Users · Self-service |
-| `rollout.webSearchDefault` | Web search on by default for agent runs | Off | Users · Full seat · Self-service |
-| `rollout.gitSync` | Git Sync section in the Git view | Off | Users |
-| `rollout.simulation.classB` | Class B simulation solver | On | Both · Full seat · Org decides |
-| `rollout.simulation.optics` | Optics simulation | On | Both · Full seat · Org decides |
-| `rollout.simulation.system` | System simulation (multibody dynamics) | On | Both · Full seat · Org decides |
-| `rollout.simulation.geometryAxes` | Simulation geometry axes visualization | Off | Both · Full seat · Org decides |
+| `rollout.journeys` | Journeys object type | Off | Users |
+| `rollout.gitSync` | The **Sync** section of the Git view, for exchanging changes with a peer project through `.dvsync` files | Off | Users |
+| `rollout.simulation.geometryAxes` | Offers simulation authors the design itself as a parameter axis | Off | Deployment-wide: set it on the `base` group |
 
-When no group or override sets a rollout feature, the user's own setting decides. Without one, the deployment's feature flag in [System Settings](/pages/admin/system-settings-authentication) decides, and then the catalog default. Users can change their own setting only for self-service features. Users who connect Onshape also get `rollout.cadObjects`.
+Rollout features resolve like every other feature: an override, else the groups, else the catalog default. To turn one on for everyone, set it on the `base` group.
+
+### Experimental Features
+
+Experimental features are off unless an administrator turns them on for a group, a user, or everyone (the `base` group). When one graduates it keeps its key, so the groups and overrides you set carry over.
+
+| Key | Controls | Default | Notes |
+|---|---|---|---|
+| `auth.serviceAccounts` | Automated service accounts and their API keys. Not available yet: service accounts can't be created or used whatever this is set to | Off | Users · Licensed · Full seat |
+| `integration.onshape` | Connecting an Onshape account (**Settings → Integrations**) and the agent's Onshape tools. Requires an Onshape OAuth provider in System Settings | Off | Users · Licensed · Full seat |
+| `experimental.bridge` | The Davinci Bridge desktop app: local files in the browser and agent tools that act on the user's machine. Users without it never connect to the bridge relay | Off | Users · Full seat |
+
+### Deprecated Features
+
+When a feature key is retired, it is deprecated: the feature becomes always on (or always off), and groups and overrides no longer change it. Deprecated keys are hidden from the group editor and the **Entitlements** tab. Saving a group removes any value it still held for them.
+
+| Key | Deprecated in | Now |
+|---|---|---|
+| `rollout.scratchPad` | 5.5.0 | Scratch Pad is always available |
+| `rollout.cadObjects` | 5.5.0 | Geometry, Assembly, and Material objects are always available |
+| `auth.apiKeys` | 5.5.0 | Use `auth.personalAccessTokens` for users' keys and `auth.serviceAccounts` for service accounts |
+| `bridge.access` | 5.5.0 | Use `experimental.bridge` |
+| `rollout.simulation.classB` | 5.5.0 | Class B simulation fragments are always offered |
+| `rollout.simulation.optics` | 5.5.0 | Optics simulation fragments are always offered |
+| `rollout.simulation.system` | 5.5.0 | The system (multibody dynamics) route is always offered |
+| `rollout.webSearchDefault` | 5.5.0 | Each user chooses in their settings; the deployment default is **Web Search On by Default** in [System Settings](/pages/admin/system-settings-authentication#new-user-defaults-and-accounting-policy) |
+| `auth.scim` | 5.5.0 | Retired: Davinci has no SCIM provisioning |
+| `org.groups` | 5.5.0 | Retired: organizations have no access groups |
+| `audit.export` | 5.5.0 | Retired: Davinci has no audit log export or streaming |
+| `runner.gpu` | 5.5.0 | Retired: runners have no GPU execution |
+| `ai.governance` | 5.5.0 | Retired: AI policy is set by LLM profiles and the MCP governance settings |
+| `plugin.cad.advanced` | 5.5.0 | Retired: CAD has no basic and advanced tiers |
+| `plugin.ecad.advanced` | 5.5.0 | Retired: ECAD has no basic and advanced tiers |
+| `usage.orgFunding` | 5.5.0 | Use `org.aiFunding`, which replaces it and the **Organization AI Funding** system setting |
+| `ai.orgKeys` | 5.5.0 | Use `org.aiProviderKeys` |
+| `ai.byoKeys` | 5.5.0 | Retired: organizations use their own keys with `org.aiProviderKeys`; users have no personal provider keys |
+| `ai.privateProviders` | 5.5.0 | Retired: deployment and tenant admins configure private and self-hosted providers |
+| `usage.tracking` | 5.5.0 | Usage is always metered |
+| `usage.budgets` | 5.5.0 | Spend budgets and on-demand limits are always available |
+| `plugin.cad.basic` | 5.5.0 | CAD is always available |
+| `plugin.ecad.basic` | 5.5.0 | Schematic capture and PCB layout are always available |
+| `plugin.fea` | 5.5.0 | Simulation is always available |
+| `integration.matlab` | 5.5.0 | MATLAB runs where the deployment enables it (`MATLAB_RUNTIME_ENABLED`, `MATLAB_MPS_ENABLED`) |
 
 ### License-Only Keys
 
-Some keys come only from the deployment license or tenant subscription and cannot be set by groups or overrides. They appear as **License only** on the **Entitlements** tab:
+Some keys come only from the deployment license or tenant subscription and cannot be set by groups or overrides, so the **Entitlements** tab does not list them. See them on [the License page](#the-license-page):
 
 - Seat caps (`deployment.seats.full.max`, `deployment.seats.readonly.max`), organization caps (`deployment.orgs.max`, `tenant.orgs.max`), and runner caps.
-- Sign-in methods (`auth.sso`, `auth.ldap`, `auth.oauth`, `auth.scim`).
+- Sign-in methods (`auth.sso`, `auth.ldap`, `auth.oauth`).
 - Deployment capabilities such as cloud storage, multi-replica high availability, offline licensing, and shared included usage.
 
 To change a tenant's seat or organization caps, edit its [tenant subscription](/pages/admin/resources-and-tenants#4-subscription).
 
 ## The Entitlements Tab
 
-Each user and organization has an **Entitlements** tab in its detail view. It lists every limit, option, and feature with its effective value and the source that decided it:
+Each user and organization has an **Entitlements** tab in its detail view. From top to bottom it shows the user's **Seat**, their **Groups**, and every limit, option, and feature that can be set for them. Organizations have no seat or trials.
+
+Every change on this tab applies immediately, and the toast that confirms it offers **Undo**. Select any row to see its description and key, and to edit or reset it.
+
+Each row's source is on the right, and is blank when the catalog default decides the value:
 
 | Source | Meaning |
 |---|---|
-| **Catalog default** | No group or override sets the key |
-| **Group:** *name* | The named group supplied the winning value |
+| *Group name* | That group supplied the winning value; select it to open the group. **trial** follows it when the membership is a trial |
 | **Override** | A per-subject override set on this tab |
-| **Platform** (*reason*) | The license, tenant subscription, or seat changed the value |
-
-When the source is **Platform**, the reason explains why:
+| *Lock* and a reason | The license, tenant subscription, or seat decided the value |
 
 | Reason | Meaning |
 |---|---|
-| not licensed | The license or tenant subscription does not include the feature |
-| not installed | The service behind the feature, such as CAD, ECAD, or FEA, is not part of this deployment |
-| read-only seat | The feature needs a full seat. When the license is expired or invalid, every user shows this reason |
-| license ceiling | The license or tenant subscription capped the limit |
+| Not licensed | The deployment license does not include the feature |
+| Not in tenant plan | The license includes the feature, but the user's tenant subscription does not |
+| Not installed | The service behind the feature, such as CAD, ECAD, or FEA, is not part of this deployment |
+| Read-only seat | The feature needs a full seat. When the license is expired or invalid, every user shows this reason |
+| License limit | The deployment license capped the limit |
+| Tenant limit | The user's tenant subscription capped the limit below the license |
+
+### Groups On The Tab
+
+Each group row shows how the membership was added and when it ends. **Remove** removes a manual membership and **End trial** ends that group's trial; plan and tenant memberships link to the **Billing** tab or the tenant instead. **Add to group** opens a form above the list with a preview, from the server, of what would change.
 
 ### Overrides
 
-Use the **Override** control on any row that is not **License only**:
+- **Features:** flip the switch.
+- **Limits:** select the row, then enter a number and select **Set**, or select **Unlimited**.
+- **Options:** select the row, choose an LLM profile, and select **Set**.
 
-- **Limits:** enter a number, or leave the field empty for Unlimited.
-- **Features:** choose **On** or **Off**.
-- **Options:** choose an LLM profile.
-
-Select **Clear** to remove an override and return the key to its group or catalog value. Every override change is recorded in the audit log.
+Setting a key back to the value its groups give removes the override. Select **Reset to** *value* on an overridden row to do the same. **All** / **Overrides** filters the tab to overridden keys. Every override change is recorded in the audit log.
 
 ### Seats
 
@@ -251,26 +276,38 @@ Seats count against the license and tenant seat caps. Moving a user into a seat 
 
 ### Trials
 
-Grant a user a trial of any user group by choosing the group, a duration from 1 to 365 days (14 by default), and an optional one-time credit balance in USD. When the trial ends, the user falls back to their plan or `base`, and keeps any unspent trial balance. Select **Revoke trial** to end an active trial early.
+On deployments with payments enabled, **Add to group** offers **Trial**: choose the group, a length in days (14 by default, up to the deployment's `TRIAL_MAX_DAYS`, 90 unless changed), and an optional one-time credit of up to $2,500. The user is invited to subscribe and warned before it ends. When the trial ends, the user falls back to their plan or `base`, and keeps any unspent trial credit. Select **End trial** on the group row to end that trial early; the user's trials in other groups continue. Without payments, use **Add to group** with an end date instead.
 
 Tenant trials are managed on the [tenant's subscription](/pages/admin/resources-and-tenants#4-subscription).
+
+## The License Page
+
+Open **Administration → License** (`/admin/~/license`).
+
+- **Banner:** shown when the license needs attention, with what it means for users and the action that fixes it: a grace period before read-only, read-only after expiry or a failed verification, more full seats in use than the license allows, or no license installed.
+- **Summary:** status, edition and how many licensed features it includes, expiry and days left, customer, license ID, and issue date.
+- **Usage:** full and read-only seats and organizations (across all tenants) in use against the license caps, and the runner caps.
+- **Licensed features:** which licensed features this license includes. A lock means nobody gets that feature, whatever groups or overrides say. Features included in every edition are listed below it.
+- **Replace license:** paste the license or upload its file, then select **Check license**. A license that does not verify is rejected with the reason. One that does shows who it is for, when it expires, and what installing it would change; nothing changes until you select **Replace license**. Every server picks up a new license within a minute.
+
+A license can be replaced but not removed.
 
 ## Common Tasks
 
 | Task | Steps |
 |---|---|
-| Give pilot users FEA | Create a user group `pilots`, set `plugin.fea` to **On**, then add an admin membership with an end date to each pilot. The license must include FEA |
+| Give pilot users an early feature | Create a user group `pilots`, set the feature (for example `rollout.journeys`) to **On**, then **Add to group** with an end date on each pilot |
 | Turn a feature off for everyone | Set it **Off** in `base` and make sure no plan or admin group sets it **On**. For one user, use an override instead |
 | Give a team a stronger LLM profile | Create a user group, set `llm.profile` to the profile, and add the members. Give that profile a higher rank than the `base` profile |
 | Cap projects for free users | Set `user.projects.max` in `base`, and set a higher value or **Unlimited** in the plan groups |
-| Find out why a user lacks a feature | Open the user's **Entitlements** tab and read the **Source** column |
+| Find out why a user lacks a feature | Open the user's **Entitlements** tab and read the row's source, or select the row for details |
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| A feature is On in a group but Off for the user | A **Platform** reason: not licensed, not installed, or read-only seat | Read the reason on the **Entitlements** tab |
+| A feature is On in a group but Off for the user | The row is locked: not licensed, not installed, or read-only seat | Read the reason on the **Entitlements** tab, and check the [License page](#the-license-page) |
 | A group sets a feature Off, but the user still has it | Another group, often `base` or a plan group, sets it On | Override it on the user, or change the other group |
-| An admin grant disappeared | The user subscribed to or canceled a plan, which clears admin grants | Add the admin membership again |
+| A manual membership disappeared | The user subscribed to or canceled a plan, which clears manual memberships and trials | **Add to group** again |
 | A group's LLM profile is not applied | Another group grants a higher-ranked profile, or the profile is disabled or outside the user's tenant | Check profile ranks and status in the [LLM Control Plane](/pages/admin/llm-control-plane#create-a-profile), or override `llm.profile` on the user |
 | A user cannot be moved to a full seat | The license or tenant full-seat cap is reached | Free a seat, or raise the cap in the license or tenant subscription |

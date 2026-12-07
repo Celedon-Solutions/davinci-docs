@@ -1,0 +1,51 @@
+---
+title: 'Version 5.4.7 - Figures in Pages, Fonts & Licensing'
+description: 'December 7 2026'
+---
+
+## Version 5.4.7 - Figures in Pages, Fonts & Licensing
+
+This patch adds figures, object views, standalone export, and an image viewer to Davinci Pages, a choice of fonts in documents and slides, a License page for administrators, and lower AI costs through better prompt caching.
+
+### Pages
+
+- Pages can show [figures](/pages/editor/pages#showing-figures) and [object views](/pages/editor/pages#showing-object-views) from the model
+- Viewers can open images and figures [up close](/pages/editor/pages#viewing-images-up-close) to read small details
+- A published page can be [downloaded as standalone HTML](/pages/editor/pages#exporting-a-page) that runs without Davinci
+- Published and exported pages have a header and end with a **Made in Davinci** footer
+- Fixed pages showing raw object ids instead of names
+
+### Documents & Slides
+
+- Choose **Helvetica**, **Times New Roman**, or **Courier New** for text in documents and slides, and set a document's **Default Font** in its styles. PDF, Word, and PowerPoint exports keep the font
+- Word imports recognize Times and Courier fonts
+- Fixed rendering several documents at once, image layering when inserting images, and the SVG check in the document linter
+
+### Modeling
+
+- Attributes can now be children of any object except other attributes and constraints, including dashboards, journeys, resources, risks, simulations, and toolboxes
+- Resources and risks with children of other types are no longer treated as leaf items in their tables
+
+### Projects
+
+- `.DAF` exports now include files held by objects other than references, such as a trade's saved sweep, and imports restore them
+- Faster project storage, and a fix to storage reconciliation
+
+### Agent & Usage
+
+- Prompt caching now works for Claude models on AWS Bedrock and through Chat Completions gateways, and the agent's plans and system prompt no longer interrupt the cache, lowering AI costs on long runs
+- Usage views show cache read and cache write tokens, including their share of input
+- Clearer messages when you run out of credits
+
+### Administration
+
+- Added a [License page](/pages/admin/groups-and-entitlements#the-license-page) for installing a v3 license and viewing license status
+- Entitlement groups are cleaned up: stale settings and unknown entitlements are removed, and the Groups and Entitlements pages are clearer, with [experimental and deprecated features](/pages/admin/groups-and-entitlements#experimental-features) listed separately
+
+### Developer API
+
+- The [SDKs](/pages/api/introduction) for TypeScript/JavaScript (`@celedon/davinci-sdk` on npm) and Python (`celedon-davinci-sdk` on PyPI) start their public versions at 0.2.0 beta, numbered separately from the API's route version
+
+### Fixes
+
+- Minor fixes, including a Design Engine crash when project data is missing

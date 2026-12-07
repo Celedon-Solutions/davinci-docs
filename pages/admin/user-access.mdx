@@ -57,7 +57,7 @@ For deployment-wide provider setup and allowed email domains, see [System Settin
 
 ## Bulk Provision Users
 
-Select **Bulk Add** to create up to 200 accounts at once with the same authentication type, tenant, optional admin entitlement group grant, and optional starting credit balance.
+Select **Bulk Add** to create up to 200 accounts at once with the same authentication type, tenant, optional entitlement group, and optional starting credit balance.
 
 Enter one account per line in either form:
 
@@ -69,7 +69,7 @@ user@example.com, Display Name
 Configure:
 
 - **Auth Type** and optional **Provider Name**.
-- **Admin group grant** — optionally assign all created users to a user entitlement group (or leave as `None (default group only)` so they receive `base` defaults).
+- **Add to group** — optionally add all created users to a user entitlement group as a manual membership (or leave it at **None** so they receive `base` defaults).
 - **Credit Balance** — optional one-time starting credit balance entered in **Credits** or **Dollars ($)**. The preview converts between the two using the current credit rate and applies the same amount to each created user.
 - **Email credentials to users** — whether to email temporary passwords automatically.
 
@@ -96,15 +96,14 @@ The **Account** tab shows identity, avatar, status, seat type (**Full** or **Rea
 
 ### Entitlements
 
-The **Entitlements** tab shows every resolved limit, option, and feature for the user along with its source (`Catalog default`, `Group: <name>`, `Override`, or `Platform` ceiling). See [The Entitlements Tab](/pages/admin/groups-and-entitlements#the-entitlements-tab) for what each source and reason means. From this tab, administrators can:
+The **Entitlements** tab shows every limit, option, and feature that can be set for the user, with the group, override, or license reason that decided it. See [The Entitlements Tab](/pages/admin/groups-and-entitlements#the-entitlements-tab) for what each source and reason means. Every change applies immediately and offers **Undo**. From this tab, administrators can:
 
-- **Seat type**: Switch the user between a **Full** seat and a **Read-only** seat (read-only seats can view, export, and comment, but cannot edit models or use AI).
-- **Group memberships**: View active group memberships and grant a new **Admin grant** group membership with an optional expiration date, or remove an existing admin grant.
-- **Trial**: Grant the user a time-limited trial of any user group (for example, `max`) with a duration in days and an optional trial credit balance in USD, or **Revoke trial** on an active trial.
-- **Limits, Options, and Features Overrides**: Set or **Clear** a per-user override on any settable limit (such as max owned projects or collaborators), option (such as the user's **LLM profile**), or feature flag (such as Scratch Pad, Onshape Connect, or Personal Access Tokens).
+- **Seat**: Switch the user between a **Full** seat and a **Read-only** seat (read-only seats can view, export, and comment, but cannot edit models or use AI).
+- **Groups**: See the user's group memberships, **Add to group** with an optional end date, or **Remove** a manual membership. On deployments with payments enabled, **Add to group** can start a **Trial** instead, and **End trial** ends one.
+- **Limits, Options, and Features**: Flip a feature, or select a limit or option to set it for this user (such as max owned projects, collaborators, or the user's **LLM profile**). **Reset to** returns the key to what the user's groups give.
 
 <Note>
-Per-user **Personal Access Token** entitlement does not override the deployment-wide **Enable API Keys** kill switch in System Settings. Both must allow access. See [Personal Access Tokens](/pages/api/personal-access-tokens).
+Turning **Personal Access Tokens** off for a user also stops their existing tokens within about 30 seconds; they can still see and revoke them. See [Personal Access Tokens](/pages/api/personal-access-tokens).
 </Note>
 
 ### Sessions
