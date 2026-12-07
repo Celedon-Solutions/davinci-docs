@@ -72,8 +72,8 @@
     "navbar": {
         "links": [
             {
-                "label": "v5.4.6",
-                "href": "/pages/release-notes/v5.4.6"
+                "label": "v5.4.7",
+                "href": "/pages/release-notes/v5.4.7"
             },
             {
                 "label": "Celedon Solutions",
@@ -437,10 +437,11 @@
                 "group": "Release Notes",
                 "icon": "clock",
                 "pages": [
-                    "pages/release-notes/v5.4.6",
+                    "pages/release-notes/v5.4.7",
                     {
                         "group": "Prior Versions",
                         "pages": [
+                            "pages/release-notes/v5.4.6",
                             "pages/release-notes/v5.4.5",
                             "pages/release-notes/v5.4.4",
                             "pages/release-notes/v5.4.3",
