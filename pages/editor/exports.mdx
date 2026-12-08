@@ -17,7 +17,7 @@ Project Owners, Admins, Editors, and Viewers can export a project. Because Viewe
 
 | Format | Use for | Notes |
 | --- | --- | --- |
-| `.DAF` | Davinci archive and transfer | Preserves model objects and uploaded reference files. Best for round-tripping between Davinci environments. |
+| `.DAF` | Davinci archive and transfer | Preserves model objects, uploaded reference files, and files other objects hold, such as a trade's saved sweep. Best for round-tripping between Davinci environments. |
 | Encrypted DAF (`.daf.enc`) | Sending a project to one specific recipient | A `.DAF` encrypted for the recipient's public key and signed with your private key. See [Encrypted DAF](#encrypted-daf). |
 | `JSON` | Raw project/model data | Exports model data without uploaded reference files. Useful for inspection and tooling. |
 | `SysML v2` | Systems engineering interchange | Exports a standards-oriented `.sysml` representation with export-only transformations. |
