@@ -40,6 +40,12 @@ Once a package is set to `public`, users with access to your project can include
 
 <Info>When you include a public package from another project, all elements owned by that package are brought into your project's Library. The included package maintains a link to its source, allowing for updates and version management.</Info>
 
+## Environment Packages
+
+A package with the **environment** role holds the conditions a design is qualified to: a launch environment's vibration spectrum, shock response spectrum and load factors; a thermal cycle and its count; an orbit's sunlight and magnetic field; a site's irradiance; a drive cycle. Set the role to *environment* in the package's header, and describe the package in the free-form kind beside it (such as `launch`, `thermal cycle` or `orbit`). Its attributes are ordinary attributes, often [tabulated](/pages/modeling/objects/attributes#tabulated-values).
+
+Simulations read an environment by name with `model.package("[package-uuid]")["attribute name"]` (see [Model inputs and environments](/pages/user-guide/views/simulation#model-inputs-and-environments)). Every simulation of the product then reads the same numbers, and goes stale when one it used changes. Fill an environment's values from the source document that defines them, such as a launch vehicle user's guide or a test specification, and cite it in the attribute's documentation. Make the package public to share it across projects.
+
 
 ## View Types
 

@@ -269,6 +269,20 @@ A field simulation must be compiled and up to date. If it is stale, recompile it
 
 QoI references work in attribute values, [risk metrics](/pages/modeling/objects/risk#equation-driven-metrics), Test **Results Value** equations, and constraints. In a constraint, place the QoI on the left side and a concrete limit on the right, such as `[bracket-sim](F_load=500 N).max_displacement <= 2 mm`. Dependent values update when the simulation is recompiled or rerun, or when a referenced parameter attribute changes.
 
+### Curves from simulations
+
+A tabulated attribute can take a whole curve from a simulation as its value:
+
+```text
+[power-system](scenario=eclipse).series("bus voltage")
+[panel-sim](launch_accel=[0, 0, -40]).spectrum("mount psd")
+```
+
+- `.series("signal")` reads a signal's history from the system run at that point, as rows of time and value. It needs a completed run at the point. A study's surrogate answers only scalar QoIs.
+- `.spectrum("qoi")` reads the curve behind a field simulation's `response_psd` or `response_srs` QoI, as rows of frequency and value.
+- Give the attribute two tabulation columns. The curve converts into the columns' units, so a history in seconds and volts fills columns in `ms` and `mV`. When a run records both sides of an event at the same instant, the table keeps the value after the event.
+- Read the curve back with `.interp(x)`, like any other tabulated attribute.
+
 ## Unit Referencing
 Values can reference units inline, such as `10 kg`, where the number is associated with the unit.
 

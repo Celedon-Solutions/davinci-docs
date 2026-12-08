@@ -120,6 +120,72 @@ parity and an explorer panel; a deployment may still switch them off. Geometry a
 mesh convergence is measured. The flags gate authoring reach — a program that already
 declares a gated fragment, or defines `system()`, still sets up, compiles and runs.
 
+### Model inputs and environments
+
+A program reads the project's values instead of copying them, on both the field and the
+system route:
+
+- `model.value("[<attribute id>]")` is an attribute's value, as a quantity in its unit. As a
+  `param()` default it binds the parameter to the attribute: the simulation answers at the
+  attribute's current value while it stays inside the declared range, without a new setup.
+- `model.table("[<attribute id>]")` is a tabulated attribute (columns with units, read with its
+  own interpolation and extrapolation). It is accepted wherever a table is: a vibration PSD, a
+  shock response spectrum, a load's `profile=`.
+- `model.package("[<package id>]")["<name>"]` reads one attribute of a package by name, as a
+  table when it is tabulated.
+
+```python
+def boundary_conditions(mesh, select, param):
+    launch = model.package("[<launch environment id>]")
+    zeta = param("zeta", default=model.value("[<modal damping id>]"), range=(0.01, 0.05), unit="")
+    return [
+        solid(material("Aluminum 6061-T6")),
+        fix(select.plane("-z")),
+        random_vibration(psd=launch["Random vibration ASD"], damping=zeta, n_modes=20),
+        qoi("bracket RMS stress", kind="rms_von_mises"),
+    ]
+```
+
+Keep an environment in a package with the environment role: a launch vibration spectrum, a
+thermal cycle, an orbit's sunlight, a site's irradiance or a drive cycle (see "Verification by
+analysis" for the library of templates and generators). Every simulation of the product then
+reads the same numbers. Editing a value a simulation used as a constant makes it stale (*model
+input changed*); a bound parameter does not.
+
+### Loads, environments and QoIs
+
+Beyond the basic loads, a field program has these declarations:
+
+- **Regions.** `region=` on any scalar QoI reduces it over a selection, such as
+  `qoi("board peak", kind="max_temperature", region=select.part("board"))`.
+  `min_temperature` reads the coldest node. On an assembly, `safety_factor` divides each
+  node's own part's yield strength by its stress.
+- **Time histories.** `table_profile(quantity([t0, t1, ...], "s"), [g0, g1, ...],
+  interpolation=, extrapolation="hold" | "periodic" | "refuse", period=)`, or
+  `profile=model.table(...)`, shapes any profiled load inside `transient()` or
+  `transient_structural()`. `heat_source(selection, power= | q=)` heats whole cells.
+- **Radiative environments.** `flux(..., direction=)` takes a direction that can be a
+  parameter axis (`spherical(1, az, el)`) or a `direction_history(...)` over an orbit or a
+  spin.
+  - `body_radiation(selection, direction=, angular_radius=, ...)` is what a planet, the
+    ground or the sky sends: its infrared (`T_body=` or `irradiance=`) and the sunlight it
+    reflects (`albedo=`), through each face's view factor to the body.
+- **Launch environments.**
+  - `load_cases({...})` with `qoi(..., over="cases")` gives the worst of a static QoI over
+    named load cases, such as quasi-static load factors.
+  - `random_vibration(axes=[(direction, psd), ...], combine="envelope" | "srss")` takes
+    several axes at once.
+  - `shock(spectrum=..., combination="srss" | "cqc" | "abs")` takes a shock response
+    spectrum.
+  - The interface QoIs `response_psd` and `response_srs` (with `region=` and `direction=`)
+    return the spectrum a mounted unit sees. A test or attribute reads it with
+    `.spectrum("qoi")`, and a part-level simulation can take it as its input table.
+- **Stress histories of a transient.** With `transient_structural(...)`, or with `transient(...)`
+  and `thermo_elastic(...)`, `qoi(..., kind="max_von_mises", over="time")`, `critical_instant`
+  and `miner_damage` read the stress at every step. The history is one block named
+  `"transient"`: `blocks={"transient": repeats}` counts a heater's duty cycle or a launch
+  transient repeated.
+
 ## Simulation Result View
 
 <Frame>
@@ -288,9 +354,10 @@ assembly (or of bodies the program builds), the physical **networks** that power
 and cool it, and the **controls** that command it, all solved together. It reports
 signals, poses, joint reactions, actuator efforts, currents, temperatures, events and
 QoIs, and its **linear analysis** gives modes, frequency responses and loop margins. It
-is the same simulation object; nothing is meshed. Flexible bodies and thermal blocks
-reduced from a field simulation, and FMU co-simulation, are not yet available to
-programs.
+is the same simulation object; nothing is meshed. A system can also take in reduced models
+of parts that field simulations export, and co-simulate a supplier's FMU (see "Parts from
+field simulations, and FMUs" below). Simulations share values through the model too: see
+"Model inputs and environments".
 
 ```python
 def system(cad, param):
@@ -363,6 +430,45 @@ named there too, and a stop left out of the list does not act in that scenario. 
 coordinates, rates and efforts, reaction forces and moments, body positions and
 velocities, and expressions of them, through kinds such as `max_abs`, `final`, `rms`,
 `integral`, `time_when` and `settling_time`.
+
+**Power, thermal and attitude components.** The networks carry the parts of a power system
+and its environment:
+- `elec.pv_source(irradiance, isc, voc, ns=, ...)`: a single-diode array, with any irradiance
+  expression, eclipses included.
+- `elec.dc_dc(v_out= | v_in= | i_out=, i_limit=, efficiency=)`: a converter regulating one
+  quantity, whose efficiency may be a table.
+- `elec.load_switch(closed=, i_limit=, trip_after=, retry=)`: a protected switch.
+- `elec.power_load(P)`: any power expression, such as a mode machine's power per state.
+- `elec.battery(...)`: tables of open-circuit voltage, resistance and capacity over state of
+  charge and temperature, charge and discharge efficiencies, and cutoffs with a reconnect band.
+- `therm.surface(area, normal, absorptivity, emissivity, body=, sun=, planet=, ...)`: an
+  oriented surface that turns with its body, absorbs a source and exchanges with a planet or
+  the background.
+- `mbs.dipole_torque(body, moment, field)`.
+- `ctrl.hysteresis(u, lo, hi)`: a relay with a band, such as a thermostat.
+- `ctrl.sensor(u, clock, bias=, scale=, noise=, seed=, quantization=, delay=)`: a sampled
+  sensor whose seeded noise is identical in the browser and on the server.
+
+`sm.value("[<attribute id>]")` on a `ctrl.behavior` reads an attribute's value in the
+machine's current state.
+
+**Monitors and periodic cycles.**
+- `monitor("battery low", cell.soc < 0.2, severity=)` records when a condition first held, how
+  often it began to hold and for how long; the credibility section lists it per run.
+- The monitor QoI kinds:
+  - `time_outside` and `margin_min` read `lo=` and/or `hi=`;
+  - `duty_cycle` reads `when=` or a `signal=` over `threshold=`;
+  - `cycles` is a rainflow count, with the largest range.
+- A scenario with `analysis="periodic", period=` finds the repeating cycle directly, such as an
+  orbit, a day or a duty cycle. Its QoIs read the converged cycle, and the cycle residual is
+  its gate.
+
+**Libraries, base excitation and run budgets.**
+- `import name` (or `from name import f`) reads the project's code object of that name as a
+  library. It runs once in the program's own namespace; editing it makes every simulation that
+  imports it stale.
+- `env.base_motion(acceleration, direction=)` shakes the ground under every moving body.
+- Setup estimates each scenario's cost, and each job's time limit follows from that estimate.
 
 **Reactions.** A joint's `reaction` is its constraint load on its source (moving) body,
 at the source frame, with components along the target frame's axes (the joint axis
@@ -440,10 +546,21 @@ the resultant exact.
 **Load histories.** `max_von_mises` with `over="time"` is the peak over the runs' samples,
 `critical_instant` the time of the worst one (its record lists the largest peaks), and
 **fatigue_history**'s `miner_damage` the Miner damage of a duty cycle,
-`blocks={scenario: repeats}`: rainflow (ASTM E1049) of each node's signed von Mises,
-Goodman against the ultimate strength and the material's Basquin S-N curve. A material
-without S-N constants is refused for damage. The runs are the source's latest compile run
-of each scenario.
+`blocks={scenario: repeats}`: rainflow (ASTM E1049) of each node's signed von Mises, each
+cycle read on a life model. The runs are the source's latest compile run of each scenario.
+
+**Life models.** `miner_damage` reads `life=` and `mean_stress=`, here and on every other
+history (a transient's stress, below):
+
+| `life=` | Model | `mean_stress=` | Material properties |
+|---|---|---|---|
+| `"stress"` (default) | Basquin | `"goodman"` (default), `"gerber"`, `"swt"`, `"morrow"`, `"none"` | fatigue strength coefficient and exponent; the ultimate strength for Goodman and Gerber |
+| `"strain"` | Coffin–Manson–Basquin at the Neuber local amplitude | `"morrow"` (default), `"swt"`, `"none"` | the above, Young's modulus, fatigue ductility coefficient and exponent, cyclic strength coefficient and strain-hardening exponent |
+| `{"model": "power_law", "coefficient": C, "exponent": m, "measure": "range"}` | N = C·measure<sup>−m</sup>, for a joint's or an interconnect's own curve | none | the coefficient and exponent from the program (a number or `model.value(...)`), or, omitted, each part's material's power-law coefficient and exponent |
+
+Each part reads its own material's constants; a node two parts share reads the weaker curve.
+A part whose material lacks a constant the model needs is refused, with the names to add to the
+material.
 
 **Load history panel.** The result view adds a scenario and time scrubber with playback
 (the *Von Mises at t* field), the envelope over the runs, the critical instants (click one
@@ -459,6 +576,72 @@ free-free mode the answer is flagged, because the dynamic response then needs a 
 body. An attachment whose reactions the system leaves indeterminate is refused: the recipe
 is a compatible joint set, a bushing for the joint's compliance, or a flexible body. When
 the source's attachments change, the field simulation's setup goes stale.
+
+### Parts from field simulations, and FMUs
+
+A field simulation of a part can **export reduced models** of it for system simulations to
+use, alongside whatever else it computes:
+
+- `export_thermal_block("tray", ports={"battery": select.plane("+z"), "panel": select.plane("-z")})`
+  is the part's own transient conduction and heat capacity, with a thermal port on each
+  named face patch (heat in, the patch's mean temperature out). The part's surroundings stay
+  in the system, at the ports.
+- `export_flexible_body("link", interfaces={"root": select.plane("-x"), "tip": select.plane("+x")})`
+  is the part's Craig-Bampton model, with a rigid interface on each named patch that the
+  system's joints attach to. `recovery=` adds stress points.
+
+Once the field simulation compiles, a system program takes them in by that simulation's id:
+`field.thermal_block(source="[id]")` is a thermal component whose ports connect like any
+other, and `field.flexible_body(body, source="[id]")` makes a body flexible, giving it the
+model's mass and its interface frames. When the system author writes the program, it
+sees every compiled export in the project, with its port names and where each interface
+frame sits. Each reduction carries its gate (the thermal block's history error, the
+flexible body's frequency error), and a system whose source recompiles goes stale.
+
+A system can also **co-simulate a supplier's FMU** (FMI 2.0, a `.fmu` file of the project):
+`fmu.import_("[file id]", outputs=["x0"], parameters={"mu": 1.0})` runs it as a
+co-simulation slave in a sandboxed runtime, its outputs held between communication steps
+(`step=`, default the FMU's own) and its inputs driven by the system's signals. A name
+the FMU does not have is refused with the names it has. Co-simulation runs in transient
+scenarios; FMU export is not available. Replacing the file makes the system stale.
+
+## Verification by analysis
+
+Qualifying a design by analysis is one chain, whatever the product:
+
+1. **A requirement** states the claim, such as "survives the launch vibration" or "the battery
+   stays above 20% through eclipse". Its measurable limit is an attribute the requirement
+   owns, with a limit: upper or lower, and a class (operating, survival, qualification).
+2. **An environment** states the conditions, in a package with the environment role.
+3. **A simulation** answers a QoI under those conditions, reading the environment through
+   `model.value` and `model.table`.
+4. **A live Analysis test** compares the answer with the limit. In the result view, the ✓
+   beside a key result opens *Verify a requirement*: pick the requirement and its limit (or
+   type a threshold). The agent does the same with `CreateAnalysisVerification`.
+
+   The test's observed value is the simulation answer, so its verdict follows the simulation:
+   it counts toward the requirement whenever it resolves, and goes stale with the simulation
+   until it is refreshed. Its result carries the answer's credibility (the certificate, mesh
+   convergence and validation status). A criterion can require a minimum credibility.
+
+The **verification matrix** shows the chain: requirements, the tests that verify them, each
+verdict and how it stands, the observed value, its credibility, and whether it is current. Ask
+the agent for a verification matrix, or build one with the `verification` preset (see
+[Matrices](/pages/modeling/objects/matrix)).
+
+**The virtual-qualification library.** The agent holds a library of model content for this
+chain. It contains:
+- environment templates for launch (random vibration ASD, shock response spectrum, acoustic
+  PSD, quasi-static load factors), thermal cycling and duty cycles, left empty for your source
+  documents;
+- generator code objects: an orbit's sunlight, sun and body directions and planet angular
+  radius, a dipole magnetic field, a site's sun position and clear-sky irradiance, and a
+  trapezoidal drive cycle;
+- orbit, site and drive-cycle environments that the generators fill.
+
+Ask the agent for what your project needs (for example, "add a launch environment package"
+or "generate the sunlight of a 500 km orbit"). Its *virtual qualification* skill builds those
+objects in your project and walks through the rest of the chain.
 
 ## Agent tools
 

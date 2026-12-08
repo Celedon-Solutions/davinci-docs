@@ -52,6 +52,18 @@ A numeric **Results Value** can read compiled CAD and simulation results directl
 
 Both results carry their units. As with other equation-based results, the verdict can update when the Geometry, Assembly, or simulation is recompiled or rerun.
 
+### Verification by Analysis
+
+An Analysis test whose observed value reads a simulation answer verifies a requirement by analysis. Create one from a simulation's result view, with the ✓ beside a key result (**Verify a requirement**): pick the requirement and the limit attribute it owns, or type a threshold. The agent's `CreateAnalysisVerification` tool does the same. The test gets:
+- the simulation reference as its **Results Value**;
+- Pass and Fail criteria on the right side of the limit;
+- a `verify` link to the requirement;
+- **Evidence: live**.
+
+A **live** test counts toward its requirements whenever its result resolves, not only once its status is `done`. It follows the simulation: when the simulation goes stale, the test is marked stale and the requirement's satisfaction out of date, until the simulation is refreshed. Tests without live evidence keep the behavior above.
+
+The resolved result carries the simulation answer's **credibility**: its certificate class, whether the mesh converged, and its validation status. An equation of several answers carries the weakest of them. Evaluation criteria can require a minimum credibility, so that a verdict needs, for example, a certified and converged answer.
+
 ### Evaluation Criteria Target Syntax
 
 Numeric targets use an optional comparator (`>=`, `<=`, `>`, `<`, `=`, or `!=`) followed by a number or resolvable numeric expression. A bare number is an exact match. Use `to` for one continuous range:

@@ -94,6 +94,33 @@ Examples of supported array values:
 
 <Note>String and date attributes are scalar-only. Arrays of strings and arrays of dates are not supported.</Note>
 
+## Tabulated Values
+
+A numeric attribute can hold a table: the rows of a curve, with a unit for each column. Examples are a
+vibration spectrum (frequency in Hz, ASD in g²/Hz), a thermal cycle (time, temperature) or an
+efficiency map. Click **+ Table** beside the value. The editor names the columns and their units, sets
+how the table reads *Between rows* (`linear`, `log-log`, `step`, `spline`) and *Beyond rows* (`hold`,
+`linear`, `periodic`, `refuse`), edits the rows, and plots the curve on linear or log axes. The first
+column is the independent variable and must increase strictly down the rows.
+
+Read a table in any equation with `[attribute-uuid].interp(x)`, which gives the dependent column at
+`x` in its unit. With several dependent columns, name one: `.interp(x, "column")`. A table can also be
+filled:
+- by a code object's method that returns rows of the table's shape (a generator);
+- by a simulation curve, through `.series(...)` or `.spectrum(...)` (see
+  [Equations](/pages/modeling/common/equations)).
+
+Simulation programs read tables with `model.table(...)`.
+
+## Limits
+
+A numeric attribute can be a **limit**: an upper or lower bound that analyses and tests are judged
+against, such as a maximum temperature or a minimum state of charge. Choose *upper limit* or *lower
+limit* beside the value, and give the limit a class (`operating`, `survival`, `qualification`, or
+your own). Make it a child of the requirement it states: a live Analysis test created against the
+requirement passes while the observed value stays on the right side of it (see
+[Tests](/pages/modeling/objects/tests#verification-by-analysis)).
+
 ## State-Based Values
 
 An Attribute can take different values depending on the active [State](/pages/modeling/objects/states) of the system or component that owns it. For example, a `Power Draw` attribute on a Part might have a default value of `10 W`, `2 W` in `Standby`, and `45 W` in `Transmit`.

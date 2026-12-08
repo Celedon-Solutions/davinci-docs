@@ -288,6 +288,20 @@ Click the **Refresh** button (↻ icon) in the settings bar to reload all matrix
 
 Shows which requirements are linked to test cases and their verification status.
 
+### Verification Matrix
+
+**Setup:** ask the agent for a verification matrix of a requirements package. It uses the `verification` preset (`BuildMatrix` with `preset: "verification"`), which builds:
+- one row per requirement in scope, with its satisfaction (out of date when a test feeding it is stale);
+- under it, each Test linked to it by `verify`, with its category (the verification method), its verdict and how that verdict stands (live evidence or not), the observed value with its unit, the answer's credibility, and whether it is current.
+
+Four display types serve this matrix and any other:
+- `evaluationState`: a test's verdict with its state, or a requirement's satisfaction;
+- `outOfDate`: whether a value is current, and why not;
+- `value`: an observed value with its unit;
+- `credibility`: the certificate, mesh convergence and validation status of a simulation answer.
+
+Shows, for each requirement, the evidence that verifies it and whether that evidence still holds. See [Verification by Analysis](/pages/modeling/objects/tests#verification-by-analysis).
+
 ### Component Attribute Roll-Up
 
 **Setup:**
