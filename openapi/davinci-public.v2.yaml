@@ -3973,7 +3973,7 @@ paths:
         and administration remain browser-only.
       security:
         - ApiKeyBearer: []
-      x-routing-server-source: RoutingServer/organization/organization.routes.js
+      x-routing-server-source: RoutingServer/modules/directory/organization/organization.routes.js
       x-required-scopes: [teams:read]
       x-sdk-methods:
         typescript: client.organizations.list
@@ -4046,7 +4046,7 @@ paths:
         - $ref: '#/components/parameters/CardIncludeNoEffort'
         - $ref: '#/components/parameters/MyCardsSort'
         - $ref: '#/components/parameters/MyCardsTimeZone'
-      x-routing-server-source: RoutingServer/userAccount/userAccount.routes.js
+      x-routing-server-source: RoutingServer/modules/directory/user/user.routes.js
       x-required-scopes: [cards:read]
       x-sdk-methods:
         typescript: client.cards.listMine
