@@ -865,6 +865,93 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
       - $ref: '#/components/parameters/BranchPath'
+    get:
+      operationId: listBranchCommits
+      tags: [Branches]
+      summary: List a branch's commits
+      description: |
+        Returns the commits reachable from the branch's head, newest first, a page at
+        a time. Pages are cut by commit hash rather than by position, so a page holds
+        still while new commits land: pass `pageInfo.nextBefore` as `before` to read
+        the next one.
+
+        Reading commits does not load the branch.
+      x-routing-server-source: RoutingServer/project/project.routes.js
+      x-required-scopes: [projects:read]
+      x-sdk-methods:
+        typescript: client.branches.listCommits
+        python: client.branches.list_commits
+      x-codeSamples:
+        - lang: typescript
+          label: TypeScript SDK
+          source: |
+            import { DavinciClient } from '@celedon/davinci-sdk';
+
+            const client = new DavinciClient({
+              apiKey: process.env.DAVINCI_API_KEY!,
+            });
+
+            const { commits, pageInfo } = await client.branches.listCommits(projectId, 'main', { limit: 20 });
+            console.log(commits.map((commit) => commit.message), pageInfo.hasMore);
+        - lang: python
+          label: Python SDK
+          source: |
+            import os
+            from davinci_sdk import DavinciClient
+
+            with DavinciClient(api_key=os.environ["DAVINCI_API_KEY"]) as client:
+                page = client.branches.list_commits(project_id, "main", limit=20)
+                print([commit.message for commit in page.commits], page.page_info.has_more)
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          description: Commits per page.
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$'
+          description: Start after this commit, as given by `pageInfo.nextBefore`.
+      responses:
+        '200':
+          description: One page of the branch's commits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListBranchCommitsResponse'
+        '400':
+          description: |
+            `limit` is not a whole number from 1 to 200 (`INVALID_LIMIT`), or `before`
+            is not a full commit hash (`INVALID_COMMIT_HASH`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientScopes'
+        '404':
+          description: |
+            Project not found, the branch does not exist (`BRANCH_NOT_FOUND`), or
+            `before` names no commit on it (`COMMIT_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/GitFailed'
     post:
       operationId: createCommit
       tags: [Branches]
@@ -10872,6 +10959,86 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Branch'
+      additionalProperties: true
+    ListBranchCommitsResponse:
+      type: object
+      required: [branch, head, commits, pageInfo]
+      properties:
+        branch:
+          type: string
+        head:
+          type: [string, 'null']
+          description: The branch's head commit, or null when it has none.
+        commits:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchCommit'
+        pageInfo:
+          type: object
+          required: [nextBefore, hasMore]
+          properties:
+            nextBefore:
+              type: [string, 'null']
+              description: Pass as `before` to read the next page; null on the last page.
+            hasMore:
+              type: boolean
+          additionalProperties: false
+      additionalProperties: true
+    BranchCommit:
+      type: object
+      required: [hash, parents, author, timestamp, message, stats]
+      properties:
+        hash:
+          type: string
+        parents:
+          type: array
+          items:
+            type: string
+        branch:
+          type: [string, 'null']
+          description: Branch the commit was made on, when recorded.
+        author:
+          type: object
+          required: [name, email]
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+        message:
+          type: string
+        stats:
+          type: [object, 'null']
+          description: Objects the commit added, modified and deleted; null when not recorded.
+          properties:
+            additions:
+              type: integer
+            modifications:
+              type: integer
+            deletions:
+              type: integer
+            total:
+              type: integer
+          additionalProperties: true
+        attribution:
+          type: object
+          description: Present when an agent made the commit for `author`.
+          properties:
+            kind:
+              type: string
+              enum: [agent]
+            agent:
+              type: string
+            authorizedBy:
+              type: string
+            messageSource:
+              type: string
+              enum: [user, agent]
+          additionalProperties: true
       additionalProperties: true
     ListPackagesResponse:
       type: object
