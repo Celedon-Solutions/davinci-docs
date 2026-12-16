@@ -11598,7 +11598,11 @@ components:
           default: main
         oldProjectId:
           type: string
-          description: Previously open project to close as part of switching.
+          description: |
+            Previously open project to close as part of switching. Closing it takes
+            `project:connect` on that project, as closing it directly does: a project the
+            caller cannot see is answered `404` and one they may not connect to `403`, both
+            with `error.details.field` set to `oldProjectId`, and nothing is closed or opened.
         initialPrompt:
           type: string
           maxLength: 4000
