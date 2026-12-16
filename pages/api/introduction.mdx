@@ -228,6 +228,8 @@ JSON errors use a consistent envelope:
 
 Common error codes include `MISSING_AUTH`, `INVALID_API_KEY`, `PERSONAL_ACCESS_TOKENS_NOT_ENABLED` (403: personal access tokens are turned off for the token's owner), `INSUFFICIENT_SCOPES`, `PROJECT_NOT_FOUND`, `OBJECT_NOT_FOUND`, `FILE_NOT_FOUND`, `RATE_LIMITED`, `PROJECT_NOT_READY`, and `SERVICE_UNAVAILABLE`.
 
+A project id in the path that is not a project's uuid (or its `{projectId}--{branchName}` form) is answered `400` with `INVALID_PROJECT_ID`; a well-formed id that names no project you can see is `404` with `PROJECT_NOT_FOUND` or `NOT_FOUND`.
+
 ## Rate Limits
 
 Personal access tokens have per-key request limits. When a token exceeds its limit, the API returns `429 RATE_LIMITED` and includes a `Retry-After` header with the number of seconds to wait before retrying.

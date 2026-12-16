@@ -393,6 +393,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GetProjectResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -454,7 +456,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UpdateProjectResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -502,6 +504,8 @@ paths:
       responses:
         '204':
           description: Project deleted.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -570,7 +574,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OpenProjectResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -633,6 +637,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -684,6 +690,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListBranchesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -749,7 +757,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreateBranchResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -841,6 +849,7 @@ paths:
           description: |
             The branch cannot be deleted as asked. Error code is `CANNOT_DELETE_MAIN`,
             `BRANCH_IN_USE`, `BRANCH_NOT_FOUND`, or `UNMERGED_COMMITS`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -930,6 +939,7 @@ paths:
           description: |
             `limit` is not a whole number from 1 to 200 (`INVALID_LIMIT`), or `before`
             is not a full commit hash (`INVALID_COMMIT_HASH`).
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1009,7 +1019,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommitResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1075,6 +1085,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChangesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1138,6 +1150,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListPackagesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1211,6 +1225,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListPersonasResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1312,6 +1328,7 @@ paths:
             `INVALID_QUERY` when `q` is empty or longer than 200 characters;
             `INVALID_LIMIT` when `limit` is not an integer from 1 to 100; and
             `CONFLICTING_FILTERS` when `ids` and `q` are both sent.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1419,6 +1436,7 @@ paths:
             with it — a field its schema does not allow, no parent, or a parent that
             does not exist or cannot hold its type — and `details.validTypes` lists
             every writable type when a `type` was the problem.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1504,6 +1522,7 @@ paths:
           description: |
             Error code is `INVALID_FIELDS` when `fields` is not a comma-separated list
             of names.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1577,6 +1596,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteObjectResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1666,7 +1687,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExportObjectResponse'
         '400':
-          description: The request body is malformed.
+          description: |
+            The request body is malformed. Error code is `INVALID_PROJECT_ID` when
+            `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1776,7 +1799,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ObjectHistoryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1855,6 +1878,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListFilesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1903,6 +1928,8 @@ paths:
       responses:
         '204':
           description: File deleted.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1979,6 +2006,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2057,6 +2086,7 @@ paths:
           description: |
             Invalid request. Error code is `INVALID_SCOPES` for an unknown scope name
             or `INVALID_TTL` for a non-positive `ttlSeconds`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2143,6 +2173,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2208,6 +2240,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteSessionResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2333,6 +2367,8 @@ paths:
 
             An invalid model option identifies its model and option key in
             `details.model` and `details.option`.
+
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2442,7 +2478,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentTranscript'
         '400':
-          description: '`limit` is out of range. Error code is `INVALID_LIMIT`.'
+          description: |
+            `limit` is out of range. Error code is `INVALID_LIMIT`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2526,7 +2564,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/StopAgentResponse'
         '400':
-          description: Invalid request. Error code is `INVALID_CHAT_ID`.
+          description: |
+            Invalid request. Error code is `INVALID_CHAT_ID`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2637,7 +2677,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SwitchSessionChatResponse'
         '400':
-          description: '`chatId` is not a chat id. Error code is `INVALID_CHAT_ID`.'
+          description: |
+            `chatId` is not a chat id. Error code is `INVALID_CHAT_ID`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2718,6 +2760,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatList'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2792,6 +2836,7 @@ paths:
           description: |
             `title` is missing, empty, longer than 200 characters, or neither a string
             nor null. Error code is `INVALID_TITLE`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2861,6 +2906,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteChatResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2941,7 +2988,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChatTranscript'
         '400':
-          description: '`limit` is out of range. Error code is `INVALID_LIMIT`.'
+          description: |
+            `limit` is out of range. Error code is `INVALID_LIMIT`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -3054,6 +3103,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3147,6 +3198,7 @@ paths:
           description: |
             Invalid request. Error code is `MISSING_TOOL_TARGET`, `INVALID_TOOL_TARGET`,
             or `INVALID_PARAMS`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -3327,6 +3379,7 @@ paths:
         '400':
           description: |
             Invalid request. Error code is `INVALID_GROUP_BY` or `INVALID_RANGE`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -3408,6 +3461,7 @@ paths:
         '400':
           description: |
             Invalid request. Error code is `INVALID_GROUP_BY` or `INVALID_RANGE`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -3814,7 +3868,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestRun'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3855,6 +3909,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestRun'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3893,6 +3949,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestRun'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4068,7 +4126,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardSearchResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4107,7 +4165,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4144,6 +4202,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardFilterOptionsResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4202,7 +4262,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/RelatedCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4239,6 +4299,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssignableCardMembersResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4272,6 +4334,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4312,7 +4376,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4349,6 +4413,8 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4387,6 +4453,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardDetails'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4424,7 +4492,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardHistoryPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4462,7 +4530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentsPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4502,7 +4570,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4552,7 +4620,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4592,6 +4660,8 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4638,7 +4708,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4679,7 +4749,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4719,6 +4789,8 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4766,7 +4838,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardUserLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4807,7 +4879,7 @@ paths:
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4856,7 +4928,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4896,6 +4968,8 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4950,7 +5024,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardObjectLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4990,6 +5064,8 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5024,6 +5100,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardTagCatalogResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5062,7 +5140,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5107,7 +5185,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5141,6 +5219,8 @@ paths:
       responses:
         '204':
           description: Card tag deleted.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5665,6 +5745,8 @@ paths:
       responses:
         '204':
           description: Project unlinked.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6777,7 +6859,10 @@ components:
       schema:
         type: string
         minLength: 1
-      description: Project id. May be compound in the form `{projectId}--{branchName}`.
+      description: |
+        Project id. May be compound in the form `{projectId}--{branchName}`. An id
+        whose project part is not a project's uuid is answered `400` with
+        `INVALID_PROJECT_ID`.
     TeamProjectId:
       name: projectId
       in: path
@@ -6785,7 +6870,9 @@ components:
       schema:
         type: string
         format: uuid
-      description: Bare id of a project linked to a team.
+      description: |
+        Bare id of a project linked to a team. An id that is not a project's uuid is
+        answered `400` with `INVALID_PROJECT_ID`.
     OrgId:
       name: orgId
       in: path
@@ -7401,6 +7488,21 @@ components:
       description: |
         Malformed request parameters or body. Agile requests may return
         `INVALID_PAGINATION` or `INVALID_IDEMPOTENCY_KEY`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ProjectBadRequest:
+      description: |
+        Malformed request parameters or body. Error code is `INVALID_PROJECT_ID`
+        when `projectId` is not a project id. Agile requests may return
+        `INVALID_PAGINATION` or `INVALID_IDEMPOTENCY_KEY`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidProjectId:
+      description: '`projectId` is not a project id. Error code is `INVALID_PROJECT_ID`.'
       content:
         application/json:
           schema:
