@@ -228,7 +228,22 @@ JSON errors use a consistent envelope:
 
 Common error codes include `MISSING_AUTH`, `INVALID_API_KEY`, `PERSONAL_ACCESS_TOKENS_NOT_ENABLED` (403: personal access tokens are turned off for the token's owner), `INSUFFICIENT_SCOPES`, `PROJECT_NOT_FOUND`, `OBJECT_NOT_FOUND`, `FILE_NOT_FOUND`, `RATE_LIMITED`, `PROJECT_NOT_READY`, and `SERVICE_UNAVAILABLE`.
 
-A project id in the path that is not a project's uuid (or its `{projectId}--{branchName}` form) is answered `400` with `INVALID_PROJECT_ID`; a well-formed id that names no project you can see is `404` with `PROJECT_NOT_FOUND` or `NOT_FOUND`.
+An id the API reads that is not well formed, whether in the path, the query or the body, is answered `400` with a code naming the kind of id it should have been: `INVALID_PROJECT_ID`, `INVALID_ORG_ID`, `INVALID_TEAM_ID`, `INVALID_CARD_ID`, `INVALID_COMMENT_ID`, `INVALID_TAG_ID`, `INVALID_LINK_ID`, `INVALID_SPRINT_ID`, `INVALID_STATUS_ID`, `INVALID_USER_ID`, `INVALID_OBJECT_ID`, `INVALID_SESSION_ID`, `INVALID_CHAT_ID`, or `INVALID_RUN_ID`. `error.details.field` names the parameter or body field that held it:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_TEAM_ID",
+    "message": "teamId is not a team id",
+    "details": { "field": "teamId" }
+  }
+}
+```
+
+A project id may carry its branch as `{projectId}--{branchName}` where the reference says so. A well-formed id that names nothing you can see is still `404`. A card history precondition (`expectedHistoryHeadId`, `expectedHistoryHeadIds` or `If-Match`) that is not a card history head id is `400` with `INVALID_HISTORY_PRECONDITION`.
+
+Each operation's 400 in the API reference lists the codes its own ids can produce.
 
 ## Rate Limits
 
