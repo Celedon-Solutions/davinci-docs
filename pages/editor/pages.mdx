@@ -341,9 +341,20 @@ for (const page of davinci.meta.pageLinks.pages) {
 
 ### Charting A Value Over Time
 
-A **History** binding returns one object's value at each commit that changed it, oldest first, for trend charts such as mass margin over the life of the project. Each point has the commit, its time and message, and the value as it was calculated when that commit was made.
+A **History** binding returns one object's value at each commit that changed it, oldest first, for trend charts such as mass margin over the life of the project. Each point has the commit, its time and message, and the value as it was calculated when that commit was made. A script reads the points from `davinci.data.<key>.points`.
 
-- **Field** defaults to `value`, the object's resolved value. Other fields use dot paths.
+- **Value** picks which of the object's values to chart, from the same list the object's History view plots:
+
+  | Object | Values |
+  | --- | --- |
+  | Attribute, constraint, resource | Value (the main value) |
+  | Test | Observed value |
+  | Task | Duration (the main value), progression in % |
+  | Action, capability | Duration |
+  | Risk | Probability (the main value), criticality, priority |
+  | Part studio | Mass in g (the main value when built), volume, surface area, and other computed properties |
+
+  Leave it on the main value, or choose **Another field** to chart any field by its dot path.
 - **Points** keeps the most recent changes: 50 by default, up to 200.
 - History reads commits only, so uncommitted edits appear after the next commit. An object that has never been committed returns an error.
 
