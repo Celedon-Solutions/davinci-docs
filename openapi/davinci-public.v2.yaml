@@ -151,15 +151,23 @@ paths:
       tags: [AgentModels]
       summary: List available agent models
       description: |
-        Returns the chat models available through the calling account's effective LLM
-        profile. Pass a model's `key` as `model` when sending an agent message, and
+        Returns the calling account's allowed LLM profiles and the models for the
+        requested profile. Omit `profileId` to discover the account default.
+        Pass a model's `key` as `model` when sending an agent message, and
         use its `options` definitions to build `modelOptions`.
 
         The list can differ between accounts because subscription tier, tenant policy,
-        and an account-specific profile can all affect it. Omitting `model` from a
-        message uses `defaultModel`.
+        and grants all affect access. The chat's selected profile determines which
+        `defaultModel` is used when a message omits `model`.
       security:
         - ApiKeyBearer: []
+      parameters:
+        - in: query
+          name: profileId
+          description: ID of an allowed LLM profile. Omit to use the account default.
+          schema:
+            type: string
+            format: uuid
       x-routing-server-source: RoutingServer/agent/agent.routes.js
       x-required-scopes: [agent:message]
       x-sdk-methods:
@@ -190,12 +198,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListAgentModelsResponse'
+        '400':
+          description: |
+            `profileId` is not a profile id. Error code is `INVALID_PROFILE_ID`, and
+            `error.details.field` names the parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/InsufficientScopes'
         '409':
-          description: The account has no usable published LLM profile.
+          description: The requested profile is unavailable, or the account has no usable published LLM profile.
           content:
             application/json:
               schema:
@@ -2308,9 +2324,13 @@ paths:
         A session can have runs going in several chats at once; `agent.chats` on the
         session read lists all of them.
 
-        Acceptance is not the same as success. A `202` means the agent took the prompt;
-        a `409` means it refused, which happens when the run it belonged to has ended.
-        Recreate the session in that case rather than retrying the message.
+        Set `profileId` to save a choice for the target chat, `null` to reset it to
+        the account default, or omit it to keep the target chat's saved choice.
+        The choice does not affect a turn already running or other chats.
+
+        A `202` acknowledges acceptance, not completion. Its `effectiveProfileId`
+        is the profile accepted for this request. A queued prompt is revalidated
+        against the chat's current choice when it starts.
 
         Images can go with the prompt in `images`, base64-encoded, and a prompt may
         be images alone. They are checked before anything runs: the selected model
@@ -2372,7 +2392,7 @@ paths:
           description: |
             Invalid request. Error code is `MISSING_MESSAGE`, `MESSAGE_TOO_LARGE`,
             `INVALID_MESSAGE_ID`, `INVALID_CONTEXT`, `INVALID_PERSONA`,
-            `UNKNOWN_PERSONA`, `INVALID_MODEL`, `UNKNOWN_MODEL`,
+            `UNKNOWN_PERSONA`, `INVALID_PROFILE_ID`, `INVALID_MODEL`, `UNKNOWN_MODEL`,
             `INVALID_MODEL_OPTIONS`, `INVALID_WEB_SEARCH`, `INVALID_CHAT_ID`,
             `LLM_OPTION_UNKNOWN`, `LLM_OPTION_VALUE_UNAVAILABLE`, `INVALID_IMAGES`,
             `TOO_MANY_IMAGES`, `INVALID_IMAGE`, `UNSUPPORTED_IMAGE_TYPE`,
@@ -2383,7 +2403,7 @@ paths:
             An image error names the offending image's position in `details.index`.
             `UNSUPPORTED_IMAGE_TYPE` is what an iPhone's HEIC photo gets: convert it
             to JPEG first. `MODEL_CANNOT_READ_IMAGES` carries `details.model` (null
-            for the account default); pick a model whose `supportsImages` is true.
+            for the profile default); pick a model whose `supportsImages` is true.
 
             `UNKNOWN_PERSONA` names a persona the project does not define, and
             carries `details.definedPersonas` — the ids that would have worked,
@@ -2398,7 +2418,8 @@ paths:
             `details.model` and `details.option`.
             A malformed id is answered with the code for its kind, and `error.details.field`
             names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_SESSION_ID` for
-            `sessionId`, and `INVALID_CHAT_ID` for `chatId`.
+            `sessionId`, `INVALID_CHAT_ID` for `chatId`, and `INVALID_PROFILE_ID` for
+            `profileId`.
           content:
             application/json:
               schema:
@@ -2426,6 +2447,13 @@ paths:
             (`CHAT_IN_USE`; try again once it ends). A taken-over chat accepts
             nothing from a session until one reopens it with `switchSessionChat`.
             A session never stops a run someone started in the web app.
+
+            `LLM_PROFILE_UNAVAILABLE` means the requested or stored choice is no
+            longer available. Choose an allowed profile or reset with `null`.
+            `LLM_PROFILE_CHANGED` means the chat's choice, effective profile, or
+            selected model route changed during admission; review and try again.
+            `LLM_PROFILE_UNSUPPORTED` means the project's engine does not yet
+            support chat profiles.
           content:
             application/json:
               schema:
@@ -2442,6 +2470,18 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          description: The published LLM configuration is changing (`LLM_CONFIG_VERSION_MISMATCH`). Retry after `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+              description: Seconds to wait before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
     get:
       operationId: listAgentMessages
       tags: [Sessions]
@@ -3563,11 +3603,10 @@ paths:
 
         Bodies up to 2 GB are accepted and streamed rather than buffered.
 
-        Word and PowerPoint files become an editable Davinci document or slide
-        deck by default. Set `officeImport` to `pdf` to bring them in as a PDF
-        instead, or `keepAsReference` to attach the original file unconverted.
-        Older .doc and .ppt files are attached as they are unless `officeImport`
-        is `pdf`.
+        Word and PowerPoint files (including older .doc and .ppt files) become an
+        editable Davinci document or slide deck by default. Set `officeImport`
+        to `pdf` to bring them in as a PDF instead, or `keepAsReference` to
+        attach the original file unconverted.
       security:
         - GrantBearer: []
       x-routing-server-source: DesignEngine/src/api/routes/fileRoutes.js
@@ -11723,6 +11762,10 @@ components:
               type: string
               enum: [user, agent]
           additionalProperties: true
+        kind:
+          type: string
+          enum: [page-publish, review]
+          description: Present on a routine commit a feature made for `author`, such as publishing a page or recording a review.
       additionalProperties: true
     ListPackagesResponse:
       type: object
@@ -12400,22 +12443,29 @@ components:
             Opaque data kept with the session and returned to your webhook alongside the
             agent's replies. Davinci does not interpret it.
           additionalProperties: true
+        profileId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            Save an allowed profile on the target chat. Omit to keep the chat's
+            saved choice, or pass null to follow the account default. An unavailable
+            saved or explicit profile is refused without falling back.
         model:
           type: string
           minLength: 1
           maxLength: 200
           pattern: '^[a-z0-9][a-z0-9._:-]*$'
           description: |
-            A model key returned by `listAgentModels`. Omit it to use the calling
-            account's default model. The choice applies to this prompt; every prompt
-            that omits it uses the account default.
+            A model key returned by `listAgentModels` for the target chat's profile.
+            Omit it to use that profile's default model. The choice applies only
+            to this prompt, independently of any model saved in the web app.
         modelOptions:
           type: object
           maxProperties: 32
           description: |
             Model configuration keyed by the option keys returned for the selected
             model by `listAgentModels`. Values may be strings, numbers, or booleans.
-            Omitted options use that model's effective account defaults.
+            Omitted options use that model's defaults in the selected profile.
           additionalProperties:
             $ref: '#/components/schemas/AgentModelOptionValue'
         webSearch:
@@ -12568,10 +12618,35 @@ components:
           items:
             $ref: '#/components/schemas/AgentModelOption'
       additionalProperties: false
+    AgentProfileSummary:
+      type: object
+      required: [id, key, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
     ListAgentModelsResponse:
       type: object
-      required: [defaultModel, models]
+      required: [profiles, defaultProfileId, effectiveProfileId, defaultModel, models]
       properties:
+        profiles:
+          type: array
+          description: LLM profiles the calling account can select.
+          items:
+            $ref: '#/components/schemas/AgentProfileSummary'
+        defaultProfileId:
+          type: [string, 'null']
+          format: uuid
+          description: The account's default profile, or null if no published default is available.
+        effectiveProfileId:
+          type: string
+          format: uuid
+          description: The profile the returned model list describes.
         defaultModel:
           type: string
           description: Key used when an agent message omits `model`.
@@ -12582,7 +12657,7 @@ components:
       additionalProperties: false
     SendAgentMessageResponse:
       type: object
-      required: [sessionId, taskId, messageId, status]
+      required: [sessionId, taskId, messageId, status, effectiveProfileId]
       properties:
         sessionId:
           type: string
@@ -12599,6 +12674,10 @@ components:
         status:
           type: string
           description: Always `message_delivered` — a refusal is a `409`, not a status here.
+        effectiveProfileId:
+          type: string
+          format: uuid
+          description: The profile accepted for this prompt. A queued prompt is revalidated when it starts.
         takenOverFrom:
           type: array
           description: |
@@ -13087,18 +13166,18 @@ components:
           type: string
           enum: [native, pdf]
           description: |
-            How a Word (.docx) or PowerPoint (.pptx, .pptm, .ppsx, .ppsm, .potx,
-            .potm) file comes in. `native`, the default, converts it into an
-            editable Davinci document or slide deck. `pdf` converts it to a PDF
-            first, which then becomes a PDF reference with a page image per page,
-            as an uploaded PDF does. Older .doc and .ppt files can only be
-            converted to PDFs: `pdf` converts them, and otherwise they are
-            attached as references. Other file types ignore it.
+            How a Word (.docx, .doc) or PowerPoint (.pptx, .pptm, .ppsx, .ppsm,
+            .potx, .potm, .ppt) file comes in. `native`, the default, converts
+            it into an editable Davinci document or slide deck. `pdf` converts
+            it to a PDF first, which then becomes a PDF reference with a page
+            image per page, as an uploaded PDF does. Other file types ignore it.
 
-            When it is omitted and a Word file cannot be converted, the file is
-            attached as a reference instead. When it is set and the conversion
-            fails, the upload fails: `422` when the file cannot be converted,
-            `503` or `504` when the converter is unavailable or too slow.
+            When it is omitted and a Word or legacy Office file cannot be
+            converted, the file is attached as a reference instead. When it is
+            set and the conversion fails, the upload fails: `413` when the file
+            exceeds the converter's request limit, `422` when the file cannot be
+            converted, `503` or `504` when the converter is unavailable or too
+            slow.
         keepAsReference:
           type: boolean
           default: false

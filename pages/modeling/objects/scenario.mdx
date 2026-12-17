@@ -1,0 +1,115 @@
+---
+title: Scenario
+description: Run your model against one clock, as a mission or world simulation with its own interactive page, and keep its runs in the project
+icon: /images/objecticons/scenario.svg
+---
+
+<img height="20" noZoom src="/images/objecticons/scenario.svg" />
+
+## Description
+
+A Scenario runs the model against one clock. Parts and assemblies take part as participants, their actions run as behaviors and their states as state machines, compiled simulations answer as digital twins, and the world's physics is the scenario's own JavaScript. The result is a history over time, such as a slew and hold, a deployment, or a mission day, played back on the scenario's own page and saved in the project.
+
+Choose the object that matches the question:
+
+- Build a **Scenario** when the answer is a time history the model produces: several participants acting over time against one clock.
+- Build a [Page](/pages/editor/pages) when it only shows values the model already holds.
+- Build a [Simulation](/pages/user-guide/views/simulation) when the question is one design's response: a field, or a system's response over its own load cases. A scenario can use simulations as twins and system simulations as blocks of its world.
+
+A run reads the model and never changes it. Scenarios are created from the **Add** menu of a package, or by the agent.
+
+## The Scenario View
+
+The Scenario view is the scenario's own page, shown full size. Davinci draws nothing over it: the page gives the user everything, from how to play the run to what happened and what can be varied. The **HTML**, **Script**, **CSS** and **Modules** tabs edit it the way a [Page](/pages/editor/pages) is edited, beside a live preview. The header holds the scenario's name, its **Runs**, reload and full screen.
+
+<Frame>
+    <img height="400" noZoom src="/images/workspace_scenario_view.png" />
+</Frame>
+
+## The Starter Kit
+
+A new scenario starts with the starter kit, mounted whole. It draws a transport (play, pause, scrub and speed), a 3-D view of the participants and their CAD with twin fields in Davinci's colour map, what-if controls over the inputs, the state figures of the parts whose states run, a timeline with each participant's modes, state machines and events, and a plot per signal.
+
+<Frame>
+    <img height="400" noZoom src="/images/workspace_scenario_kit.png" />
+</Frame>
+
+Every piece is optional, every colour and size is a `--dvk-*` CSS variable, and the page's own code can replace any piece. The kit is a starting point: shape the page around the scenario's story and keep the pieces that fit.
+
+## The Setup Tab
+
+The **Setup** tab holds the scenario's definition as JSON:
+
+- **Time** and **seed**: when the run starts and ends, its step policy, and the seed every random draw takes.
+- **Inputs**: values the page can vary, each with a unit and bounds, taken from an attribute, a requirement's value, or a plain number.
+- **Participants**: the parts or assemblies taking part, with their behaviors, the attributes coupled to world signals (measured or commanded), whether their states run as a state machine, their CAD, and the joints signals drive.
+- **Processes**: actions or state machines that run at the scenario's own level, with no part.
+- **Twins** and **systems**: compiled simulations evaluated during the run.
+- **Data** and **realizations**: reference and table data, and how abstract actions are carried out.
+
+Each problem the strict reading finds is marked on its line. While a problem stands, the page says why there is no run, naming the problem and its line, and the run starts again once it is fixed.
+
+<Frame>
+    <img height="400" noZoom src="/images/workspace_scenario_setup.png" />
+</Frame>
+
+## Runs
+
+The page runs the scenario live in the browser and plays the run back; a what-if run varies the inputs and compares its results with the baseline. A scenario's code runs only inside the page's sandbox: it has no network access and none of the app's credentials, and its live runs run in a Worker the sandbox starts.
+
+Each finished run is **saved in the project** when you can edit it, and the page says so. Anyone who opens the scenario, after a reload, on another branch or from another computer, sees the newest saved run played back as it was: the scrubber, the plots, and the CAD as the run drew it, even if the CAD has changed since. The page says when the run was saved and by whom.
+
+The **Runs** button in the header counts the saved runs. Its menu lists them newest first, with when each was saved, by whom, the what-if values it ran with and its size: open one to play it back, or delete one you no longer need. **Earlier runs, from history** opens the runs the scenario's earlier versions listed, including deleted ones, until old file versions are cleared from the project's storage.
+
+<Frame>
+    <img height="400" noZoom src="/images/workspace_scenario_runs.png" />
+</Frame>
+
+- A scenario keeps its 20 newest runs; saving another takes the oldest off the list, and it still opens from history. The same run made again is saved once.
+- A run is at most 64 MB. A longer one is not kept, and the page says so: shorten the scenario, step it less often, or record fewer signals.
+- If you can only view the project, or you opened it through a shared link, you play saved runs back, and runs you make are not saved; the page says why. A shared link opens the runs the scenario lists now, not those of its history.
+- An included scenario's runs are saved in the project it comes from.
+- Copying a project, duplicating the scenario and exporting it to a Davinci archive keep its runs.
+
+## Out of Date
+
+A saved run records what it read. When the scenario, its CAD, its inputs, or the behaviors, states, twins and data it uses change, its newest saved run is marked **out of date**: the Validation panel lists the scenario with what changed, the **Runs** button turns amber, and the page says "This saved run is out of date" with the reason. The run still plays as it was; run it again to see the scenario as it is now. Change the model back and the run is current again.
+
+<Frame>
+    <img height="400" noZoom src="/images/workspace_scenario_out_of_date.png" />
+</Frame>
+
+## State Machines
+
+A participant's part's states run as its state machine: its transitions fire on their guards, and the timeline and the state figure show the active states. Per-state attribute values apply when a state is entered, so an attribute that only takes a value per state needs no entry action.
+
+An action whose steps are written as sequence text (a legacy action) does not run in a scenario, because no Python runs in the browser. A run that would enter, do or exit a state with one is refused, and the page names each such action. **Convert legacy actions** in the header asks Davinci's agent to convert them to behaviors: it shows you each conversion, the sequence beside the steps it becomes, and saves them only once you agree. Actions that only set attributes convert exactly; one with branches, loops or calls stays as it is, and the agent can write its behavior for you instead.
+
+## What a Scenario Refuses
+
+A run is refused, with the reason and where it lies, when:
+
+- a participant runs, or a state enters with, a legacy action (see above);
+- units disagree between what a run connects, since a run does not convert units;
+- a system simulation co-simulates FMUs, which the browser's engine does not host;
+- a twin's simulation is not compiled, or its surface does not lie on the part it names;
+- the setup names something the project does not have.
+
+## Not in This Release
+
+<Note>
+Runs as back-end jobs, Monte Carlo over the inputs' bounds, verifying a requirement from a scenario's results, a globe and Earth frames, and Python code objects as part of a scenario's world come in a later release. Until then, write the world's physics as the scenario's JavaScript modules or as a system simulation, and draw any globe in the scenario's own page.
+</Note>
+
+## Relation to Other Objects
+
+- **Parts and assemblies** take part as participants. Their actions run as behaviors, their states as state machines, and their CAD is drawn in the 3-D view.
+- **Attributes** are coupled to world signals, or supply the scenario's inputs.
+- **Simulations** answer as twins, and system simulations run as blocks of the world.
+- **Requirements** supply input values, and the values the scenario's results are compared with.
+
+The [Digital Thread](/pages/user-guide/views/digital-thread) view draws what a scenario reads from the model, and the Validation panel lists a scenario whose newest saved run is out of date.
+
+## Working with the Agent
+
+The agent builds and edits scenarios with its Scenarios tools: it scaffolds a scenario from the model objects you name, reads and edits its setup and page, and validates it. It runs a scenario itself, in the browser's sandbox with no view open, or reads its newest saved run when that is current, and runs it saves are kept like yours. It converts legacy actions to behaviors, showing you each one before it saves them.

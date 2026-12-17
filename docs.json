@@ -350,7 +350,8 @@
                                 "pages": [
                                     "pages/modeling/objects/code",
                                     "pages/modeling/objects/toolbox",
-                                    "pages/modeling/objects/trade"
+                                    "pages/modeling/objects/trade",
+                                    "pages/modeling/objects/scenario"
                                 ]
                             },
                             {
