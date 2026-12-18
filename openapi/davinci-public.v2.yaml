@@ -319,7 +319,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreateProjectResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -393,6 +400,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GetProjectResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -454,7 +463,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UpdateProjectResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -502,6 +511,8 @@ paths:
       responses:
         '204':
           description: Project deleted.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -570,7 +581,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/OpenProjectResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `oldProjectId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -633,6 +652,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -684,6 +705,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListBranchesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -749,7 +772,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreateBranchResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -841,6 +864,7 @@ paths:
           description: |
             The branch cannot be deleted as asked. Error code is `CANNOT_DELETE_MAIN`,
             `BRANCH_IN_USE`, `BRANCH_NOT_FOUND`, or `UNMERGED_COMMITS`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -865,6 +889,94 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
       - $ref: '#/components/parameters/BranchPath'
+    get:
+      operationId: listBranchCommits
+      tags: [Branches]
+      summary: List a branch's commits
+      description: |
+        Returns the commits reachable from the branch's head, newest first, a page at
+        a time. Pages are cut by commit hash rather than by position, so a page holds
+        still while new commits land: pass `pageInfo.nextBefore` as `before` to read
+        the next one.
+
+        Reading commits does not load the branch.
+      x-routing-server-source: RoutingServer/project/project.routes.js
+      x-required-scopes: [projects:read]
+      x-sdk-methods:
+        typescript: client.branches.listCommits
+        python: client.branches.list_commits
+      x-codeSamples:
+        - lang: typescript
+          label: TypeScript SDK
+          source: |
+            import { DavinciClient } from '@celedon/davinci-sdk';
+
+            const client = new DavinciClient({
+              apiKey: process.env.DAVINCI_API_KEY!,
+            });
+
+            const { commits, pageInfo } = await client.branches.listCommits(projectId, 'main', { limit: 20 });
+            console.log(commits.map((commit) => commit.message), pageInfo.hasMore);
+        - lang: python
+          label: Python SDK
+          source: |
+            import os
+            from davinci_sdk import DavinciClient
+
+            with DavinciClient(api_key=os.environ["DAVINCI_API_KEY"]) as client:
+                page = client.branches.list_commits(project_id, "main", limit=20)
+                print([commit.message for commit in page.commits], page.page_info.has_more)
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          description: Commits per page.
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$'
+          description: Start after this commit, as given by `pageInfo.nextBefore`.
+      responses:
+        '200':
+          description: One page of the branch's commits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListBranchCommitsResponse'
+        '400':
+          description: |
+            `limit` is not a whole number from 1 to 200 (`INVALID_LIMIT`), or `before`
+            is not a full commit hash (`INVALID_COMMIT_HASH`).
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientScopes'
+        '404':
+          description: |
+            Project not found, the branch does not exist (`BRANCH_NOT_FOUND`), or
+            `before` names no commit on it (`COMMIT_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/GitFailed'
     post:
       operationId: createCommit
       tags: [Branches]
@@ -922,7 +1034,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommitResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -988,6 +1100,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChangesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1051,6 +1165,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListPackagesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1124,6 +1240,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListPersonasResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1225,6 +1343,7 @@ paths:
             `INVALID_QUERY` when `q` is empty or longer than 200 characters;
             `INVALID_LIMIT` when `limit` is not an integer from 1 to 100; and
             `CONFLICTING_FILTERS` when `ids` and `q` are both sent.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1332,6 +1451,7 @@ paths:
             with it — a field its schema does not allow, no parent, or a parent that
             does not exist or cannot hold its type — and `details.validTypes` lists
             every writable type when a `type` was the problem.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1417,6 +1537,7 @@ paths:
           description: |
             Error code is `INVALID_FIELDS` when `fields` is not a comma-separated list
             of names.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1490,6 +1611,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteObjectResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1579,7 +1702,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExportObjectResponse'
         '400':
-          description: The request body is malformed.
+          description: |
+            The request body is malformed. Error code is `INVALID_PROJECT_ID` when
+            `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -1689,7 +1814,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ObjectHistoryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1768,6 +1893,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListFilesResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1816,6 +1943,8 @@ paths:
       responses:
         '204':
           description: File deleted.
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1892,6 +2021,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1970,6 +2101,7 @@ paths:
           description: |
             Invalid request. Error code is `INVALID_SCOPES` for an unknown scope name
             or `INVALID_TTL` for a non-positive `ttlSeconds`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -2056,6 +2188,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2121,6 +2262,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteSessionResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2246,6 +2396,9 @@ paths:
 
             An invalid model option identifies its model and option key in
             `details.model` and `details.option`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_SESSION_ID` for
+            `sessionId`, and `INVALID_CHAT_ID` for `chatId`.
           content:
             application/json:
               schema:
@@ -2355,7 +2508,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentTranscript'
         '400':
-          description: '`limit` is out of range. Error code is `INVALID_LIMIT`.'
+          description: |
+            `limit` is out of range. Error code is `INVALID_LIMIT`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
           content:
             application/json:
               schema:
@@ -2439,7 +2596,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/StopAgentResponse'
         '400':
-          description: Invalid request. Error code is `INVALID_CHAT_ID`.
+          description: |
+            Invalid request. Error code is `INVALID_CHAT_ID`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_SESSION_ID` for
+            `sessionId`, and `INVALID_CHAT_ID` for `chatId`.
           content:
             application/json:
               schema:
@@ -2550,7 +2711,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/SwitchSessionChatResponse'
         '400':
-          description: '`chatId` is not a chat id. Error code is `INVALID_CHAT_ID`.'
+          description: |
+            `chatId` is not a chat id. Error code is `INVALID_CHAT_ID`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_SESSION_ID` for
+            `sessionId`, and `INVALID_CHAT_ID` for `chatId`.
           content:
             application/json:
               schema:
@@ -2631,6 +2796,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatList'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2705,6 +2872,8 @@ paths:
           description: |
             `title` is missing, empty, longer than 200 characters, or neither a string
             nor null. Error code is `INVALID_TITLE`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CHAT_ID` for `chatId`.
           content:
             application/json:
               schema:
@@ -2774,6 +2943,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteChatResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CHAT_ID` for `chatId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2854,7 +3031,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChatTranscript'
         '400':
-          description: '`limit` is out of range. Error code is `INVALID_LIMIT`.'
+          description: |
+            `limit` is out of range. Error code is `INVALID_LIMIT`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CHAT_ID` for `chatId`.
           content:
             application/json:
               schema:
@@ -2967,6 +3147,14 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CHAT_ID` for `chatId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3060,6 +3248,9 @@ paths:
           description: |
             Invalid request. Error code is `MISSING_TOOL_TARGET`, `INVALID_TOOL_TARGET`,
             or `INVALID_PARAMS`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
           content:
             application/json:
               schema:
@@ -3172,6 +3363,9 @@ paths:
         '400':
           description: |
             Invalid request. Error code is `INVALID_GROUP_BY` or `INVALID_RANGE`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
           content:
             application/json:
               schema:
@@ -3240,6 +3434,7 @@ paths:
         '400':
           description: |
             Invalid request. Error code is `INVALID_GROUP_BY` or `INVALID_RANGE`.
+            Error code is `INVALID_PROJECT_ID` when `projectId` is not a project id.
           content:
             application/json:
               schema:
@@ -3321,6 +3516,9 @@ paths:
         '400':
           description: |
             Invalid request. Error code is `INVALID_GROUP_BY` or `INVALID_RANGE`.
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_SESSION_ID` for
+            `sessionId`.
           content:
             application/json:
               schema:
@@ -3638,6 +3836,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvaluationRun'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_RUN_ID` for `runId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3677,6 +3883,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvaluationRun'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_RUN_ID` for `runId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3727,7 +3941,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestRun'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3768,6 +3982,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestRun'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_RUN_ID` for `runId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3806,6 +4028,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestRun'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_RUN_ID` for `runId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3828,7 +4058,7 @@ paths:
         and administration remain browser-only.
       security:
         - ApiKeyBearer: []
-      x-routing-server-source: RoutingServer/organization/organization.routes.js
+      x-routing-server-source: RoutingServer/modules/directory/organization/organization.routes.js
       x-required-scopes: [teams:read]
       x-sdk-methods:
         typescript: client.organizations.list
@@ -3901,7 +4131,7 @@ paths:
         - $ref: '#/components/parameters/CardIncludeNoEffort'
         - $ref: '#/components/parameters/MyCardsSort'
         - $ref: '#/components/parameters/MyCardsTimeZone'
-      x-routing-server-source: RoutingServer/userAccount/userAccount.routes.js
+      x-routing-server-source: RoutingServer/modules/directory/user/user.routes.js
       x-required-scopes: [cards:read]
       x-sdk-methods:
         typescript: client.cards.listMine
@@ -3914,7 +4144,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/MyCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_TEAM_ID` for `teamId` and `teamIds`,
+            `INVALID_PROJECT_ID` for `projectId` and `projectIds`, `INVALID_TAG_ID` for
+            `tagIds`, `INVALID_SPRINT_ID` for `sprintIds`, `INVALID_STATUS_ID` for `statusIds`,
+            and `INVALID_USER_ID` for `assigneeId` and `assigneeIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3981,7 +4221,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardSearchResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_TEAM_ID` for `teamIds`,
+            `INVALID_PROJECT_ID` for `projectId`, `INVALID_TAG_ID` for `tagIds`,
+            `INVALID_SPRINT_ID` for `sprintIds`, `INVALID_STATUS_ID` for `statusIds`, and
+            `INVALID_USER_ID` for `assigneeIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4020,7 +4270,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardLinks`, `INVALID_TAG_ID` for `tagIds`, and
+            `INVALID_USER_ID` for `assigneeId` and `assigneeIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4057,6 +4316,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardFilterOptionsResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4115,7 +4376,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/RelatedCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_TEAM_ID` for `excludeTeamId`,
+            `INVALID_PROJECT_ID` for `projectId`, and `INVALID_CARD_ID` for `seedCardIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4152,6 +4421,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssignableCardMembersResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4185,6 +4456,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CARD_ID` for `cardId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4225,7 +4504,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_CARD_ID` for `cardId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` or `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4262,6 +4550,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CARD_ID` for `cardId`.
+            Error code is `INVALID_HISTORY_PRECONDITION` when `If-Match` is not a card history
+            head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4300,6 +4598,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardDetails'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_CARD_ID` for `cardId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4337,7 +4643,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardHistoryPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_CARD_ID` for `cardId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4375,7 +4689,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentsPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_CARD_ID` for `cardId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4415,7 +4737,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_CARD_ID` for `cardId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` or `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4465,7 +4796,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardCommentResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_COMMENT_ID` for `commentId`. Error code
+            is `INVALID_HISTORY_PRECONDITION` when `If-Match` or `expectedHistoryHeadId` is not
+            a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4505,6 +4846,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_CARD_ID` for `cardId`, and
+            `INVALID_COMMENT_ID` for `commentId`. Error code is `INVALID_HISTORY_PRECONDITION`
+            when `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4551,7 +4902,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_TAG_ID` for `tagId`. Error code is
+            `INVALID_HISTORY_PRECONDITION` when `If-Match` or `expectedHistoryHeadId` is not a
+            card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4592,7 +4953,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_TAG_ID` for `tagIds`. Error code is
+            `INVALID_HISTORY_PRECONDITION` when `If-Match` or `expectedHistoryHeadId` is not a
+            card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4632,6 +5003,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_CARD_ID` for `cardId`, and
+            `INVALID_TAG_ID` for `tagId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4679,7 +5060,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardUserLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_USER_ID` for `userId`. Error code is
+            `INVALID_HISTORY_PRECONDITION` when `If-Match` or `expectedHistoryHeadId` is not a
+            card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4720,7 +5111,16 @@ paths:
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_LINK_ID` for `linkId`. Error code is
+            `INVALID_HISTORY_PRECONDITION` when `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4769,7 +5169,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_CARD_ID` for `cardId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` or `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4809,6 +5218,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_CARD_ID` for `cardId`, and
+            `INVALID_LINK_ID` for `linkId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4863,7 +5282,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardObjectLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId`,
+            `INVALID_CARD_ID` for `cardId`, and `INVALID_OBJECT_ID` for `objectId`. Error code
+            is `INVALID_HISTORY_PRECONDITION` when `If-Match` or `expectedHistoryHeadId` is not
+            a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4903,6 +5332,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_CARD_ID` for `cardId`, and
+            `INVALID_LINK_ID` for `linkId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4937,6 +5376,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardTagCatalogResponse'
+        '400':
+          $ref: '#/components/responses/InvalidProjectId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4975,7 +5416,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProjectBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5020,7 +5461,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardTagResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_PROJECT_ID` for `projectId` and
+            `INVALID_TAG_ID` for `tagId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5054,6 +5503,16 @@ paths:
       responses:
         '204':
           description: Card tag deleted.
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId` and `INVALID_TAG_ID` for `tagId`.
+            Error code is `INVALID_HISTORY_PRECONDITION` when `expectedHistoryHeadIds` does not
+            map card ids to card history head ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5107,6 +5566,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamsResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5147,7 +5614,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5188,6 +5662,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GetTeamResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId` and `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5224,7 +5706,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5260,6 +5750,16 @@ paths:
       responses:
         '204':
           description: Team deleted.
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId` and `INVALID_TEAM_ID` for `teamId`. Error
+            code is `INVALID_HISTORY_PRECONDITION` when `expectedHistoryHeadIds` does not map
+            card ids to card history head ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5302,7 +5802,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamIndex'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5352,7 +5860,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamOverview'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5401,7 +5917,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamReports'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_SPRINT_ID` for `sprint`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5472,7 +5996,15 @@ paths:
                   - $ref: '#/components/schemas/TeamVelocityChart'
                   - $ref: '#/components/schemas/TeamCumulativeFlowChart'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_PROJECT_ID` for `projectIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5506,6 +6038,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamProjectsResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId` and `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5545,7 +6085,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamProjectLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_PROJECT_ID` for `projectId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5578,6 +6126,15 @@ paths:
       responses:
         '204':
           description: Project unlinked.
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID` for `teamId`, and
+            `INVALID_PROJECT_ID` for `projectId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5613,6 +6170,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamStatusesResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId` and `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5651,7 +6216,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamStatusResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5697,7 +6270,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamStatusResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_STATUS_ID` for `statusId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5737,7 +6318,17 @@ paths:
         '204':
           description: Workflow status deleted and cards reassigned.
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_STATUS_ID` for `statusId` and `moveToStatusId`. Error
+            code is `INVALID_HISTORY_PRECONDITION` when `expectedHistoryHeadIds` does not map
+            card ids to card history head ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5787,7 +6378,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CloseTeamStatusCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_STATUS_ID` for `statusId`. Error code is
+            `INVALID_HISTORY_PRECONDITION` when `expectedHistoryHeadIds` does not map card ids
+            to card history head ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5832,7 +6433,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamSprintResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5905,7 +6514,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/CompletedTeamSprintsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId` and
+            `INVALID_TEAM_ID` for `teamId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5940,6 +6557,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamSprintResponse'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID` for `teamId`, and
+            `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5976,7 +6602,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamSprintResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6004,6 +6638,15 @@ paths:
       responses:
         '204':
           description: Empty sprint deleted.
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID` for `teamId`, and
+            `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6049,7 +6692,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamSprintResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6096,7 +6747,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamSprintResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_SPRINT_ID` for `sprintId` and `moveToSprintId`. Error
+            code is `INVALID_HISTORY_PRECONDITION` when `expectedHistoryHeadIds` does not map
+            card ids to card history head ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6133,6 +6794,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamSprintDetails'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID` for `teamId`, and
+            `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6179,7 +6849,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamSprintChart'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_SPRINT_ID` for `sprintId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6267,7 +6945,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/AvailableTeamCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, and `INVALID_PROJECT_ID` for `projectIds` and `excludeProjectIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6317,7 +7003,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreateTeamProjectCardResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, `INVALID_PROJECT_ID` for `projectId`, `INVALID_CARD_ID` for
+            `cardLinks`, `INVALID_TAG_ID` for `tagIds`, `INVALID_SPRINT_ID` for `sprintId`,
+            `INVALID_STATUS_ID` for `statusId`, and `INVALID_USER_ID` for `assigneeId` and
+            `assigneeIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6416,7 +7113,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamCardsResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, `INVALID_PROJECT_ID` for `projectIds`, `INVALID_TAG_ID` for `tagIds`,
+            `INVALID_SPRINT_ID` for `sprintId` and `sprintIds`, `INVALID_STATUS_ID` for
+            `statusId` and `statusIds`, and `INVALID_USER_ID` for `assigneeIds`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6466,7 +7173,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamCardLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, `INVALID_CARD_ID` for `cardId`, `INVALID_SPRINT_ID` for `sprintId`,
+            and `INVALID_STATUS_ID` for `statusId`. Error code is `INVALID_HISTORY_PRECONDITION`
+            when `If-Match` or `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6516,7 +7233,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamCardLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, `INVALID_CARD_ID` for `cardId`, and `INVALID_SPRINT_ID` for
+            `sprintId`. Error code is `INVALID_HISTORY_PRECONDITION` when `If-Match` or
+            `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6570,7 +7297,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamCardLinkResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed request parameters or body. Agile requests may return `INVALID_PAGINATION`
+            or `INVALID_IDEMPOTENCY_KEY`. A malformed id is answered with the code for its kind,
+            and `error.details.field` names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID`
+            for `teamId`, `INVALID_CARD_ID` for `cardId`, and `INVALID_STATUS_ID` for
+            `statusId`. Error code is `INVALID_HISTORY_PRECONDITION` when `If-Match` or
+            `expectedHistoryHeadId` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6612,6 +7349,16 @@ paths:
               $ref: '#/components/headers/CardHistoryETag'
             X-Card-History-Head-Id:
               $ref: '#/components/headers/CardHistoryHeadId'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_ORG_ID` for `orgId`, `INVALID_TEAM_ID` for `teamId`, and
+            `INVALID_CARD_ID` for `cardId`. Error code is `INVALID_HISTORY_PRECONDITION` when
+            `If-Match` is not a card history head id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6690,7 +7437,10 @@ components:
       schema:
         type: string
         minLength: 1
-      description: Project id. May be compound in the form `{projectId}--{branchName}`.
+      description: |
+        Project id. May be compound in the form `{projectId}--{branchName}`. An id
+        whose project part is not a project's uuid is answered `400` with
+        `INVALID_PROJECT_ID`.
     TeamProjectId:
       name: projectId
       in: path
@@ -6698,7 +7448,9 @@ components:
       schema:
         type: string
         format: uuid
-      description: Bare id of a project linked to a team.
+      description: |
+        Bare id of a project linked to a team. An id that is not a project's uuid is
+        answered `400` with `INVALID_PROJECT_ID`.
     OrgId:
       name: orgId
       in: path
@@ -7314,6 +8066,21 @@ components:
       description: |
         Malformed request parameters or body. Agile requests may return
         `INVALID_PAGINATION` or `INVALID_IDEMPOTENCY_KEY`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ProjectBadRequest:
+      description: |
+        Malformed request parameters or body. Error code is `INVALID_PROJECT_ID`
+        when `projectId` is not a project id. Agile requests may return
+        `INVALID_PAGINATION` or `INVALID_IDEMPOTENCY_KEY`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidProjectId:
+      description: '`projectId` is not a project id. Error code is `INVALID_PROJECT_ID`.'
       content:
         application/json:
           schema:
@@ -10831,7 +11598,11 @@ components:
           default: main
         oldProjectId:
           type: string
-          description: Previously open project to close as part of switching.
+          description: |
+            Previously open project to close as part of switching. Closing it takes
+            `project:connect` on that project, as closing it directly does: a project the
+            caller cannot see is answered `404` and one they may not connect to `403`, both
+            with `error.details.field` set to `oldProjectId`, and nothing is closed or opened.
         initialPrompt:
           type: string
           maxLength: 4000
@@ -10872,6 +11643,86 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Branch'
+      additionalProperties: true
+    ListBranchCommitsResponse:
+      type: object
+      required: [branch, head, commits, pageInfo]
+      properties:
+        branch:
+          type: string
+        head:
+          type: [string, 'null']
+          description: The branch's head commit, or null when it has none.
+        commits:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchCommit'
+        pageInfo:
+          type: object
+          required: [nextBefore, hasMore]
+          properties:
+            nextBefore:
+              type: [string, 'null']
+              description: Pass as `before` to read the next page; null on the last page.
+            hasMore:
+              type: boolean
+          additionalProperties: false
+      additionalProperties: true
+    BranchCommit:
+      type: object
+      required: [hash, parents, author, timestamp, message, stats]
+      properties:
+        hash:
+          type: string
+        parents:
+          type: array
+          items:
+            type: string
+        branch:
+          type: [string, 'null']
+          description: Branch the commit was made on, when recorded.
+        author:
+          type: object
+          required: [name, email]
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+        message:
+          type: string
+        stats:
+          type: [object, 'null']
+          description: Objects the commit added, modified and deleted; null when not recorded.
+          properties:
+            additions:
+              type: integer
+            modifications:
+              type: integer
+            deletions:
+              type: integer
+            total:
+              type: integer
+          additionalProperties: true
+        attribution:
+          type: object
+          description: Present when an agent made the commit for `author`.
+          properties:
+            kind:
+              type: string
+              enum: [agent]
+            agent:
+              type: string
+            authorizedBy:
+              type: string
+            messageSource:
+              type: string
+              enum: [user, agent]
+          additionalProperties: true
       additionalProperties: true
     ListPackagesResponse:
       type: object

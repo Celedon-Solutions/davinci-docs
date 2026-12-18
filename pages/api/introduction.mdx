@@ -11,7 +11,7 @@ The current public API sections are:
 
 - **Projects** — create, open, close, and delete projects, read their branches, packages, and personas, and manage attached files.
 - **Content** — read the object tree and objects, add and delete objects, and export an object to a file.
-- **Branches** — create and delete branches, commit, read uncommitted changes, and read an object's commit history.
+- **Branches** — create and delete branches, list a branch's commits, commit, read uncommitted changes, and read an object's commit history.
 - **Sessions** — open a project session and talk to its agent: send prompts, read the conversation, and stop a run. See [Agent](/pages/api/agent).
 - **Chats** — list, read, rename, and delete your API chats with a project's agent, and move a session between them.
 - **Agent Models** — the models and model options available to your account.
@@ -136,6 +136,68 @@ Project data endpoints that read model contents support a `branch` query paramet
 
 Use branch names when you need to inspect project data outside the main branch, such as a review branch or integration branch.
 
+### Listing A Branch's Commits
+
+`GET /api/v2/projects/{projectId}/branches/{branch}/commits` returns the commits reachable from the branch's head, newest first, a page at a time. It requires `projects:read`. Reading commits does not load the branch.
+
+| Query | Meaning |
+| --- | --- |
+| `limit` | Commits per page, 1–200, default 50. |
+| `before` | Start after this commit: the previous page's `pageInfo.nextBefore`. |
+
+Pages are cut by commit hash rather than by position, so a page holds still while new commits land. Keep reading while `pageInfo.hasMore` is true.
+
+<CodeGroup>
+
+```typescript TypeScript
+let before: string | undefined;
+let hasMore = true;
+while (hasMore) {
+  const page = await client.branches.listCommits(projectId, 'main', { before });
+  for (const commit of page.commits) console.log(commit.hash, commit.message);
+  before = page.pageInfo.nextBefore ?? undefined;
+  hasMore = page.pageInfo.hasMore;
+}
+```
+
+```python Python
+before = None
+while True:
+    page = client.branches.list_commits(project_id, "main", before=before)
+    for commit in page.commits:
+        print(commit.hash, commit.message)
+    if not page.page_info.has_more:
+        break
+    before = page.page_info.next_before
+```
+
+</CodeGroup>
+
+A page looks like this:
+
+```json
+{
+  "branch": "main",
+  "head": "3f1c…",
+  "commits": [
+    {
+      "hash": "3f1c…",
+      "parents": ["9a07…"],
+      "branch": "main",
+      "author": { "name": "Ada", "email": "ada@example.com" },
+      "timestamp": "2026-12-09T11:19:48.000Z",
+      "message": "Seed requirements",
+      "stats": { "additions": 3, "modifications": 1, "deletions": 0, "total": 4 }
+    }
+  ],
+  "pageInfo": { "nextBefore": "3f1c…", "hasMore": true }
+}
+```
+
+`stats` is null when the commit's counts were not recorded. `attribution` appears when an agent made the commit for `author`.
+
+A `limit` that is not a whole number from 1 to 200 answers `400` with `INVALID_LIMIT`, and a `before` that is not a full commit hash `400` with `INVALID_COMMIT_HASH`. A branch that does not exist answers `404` with `BRANCH_NOT_FOUND`, and a `before` that is not on the branch `404` with `COMMIT_NOT_FOUND`.
+
 ## File Downloads
 
 Most successful API responses return JSON envelopes. File downloads are different: successful download responses return raw file bytes with content headers such as `Content-Type`, `Content-Disposition`, and `Content-Length`.
@@ -165,6 +227,23 @@ JSON errors use a consistent envelope:
 ```
 
 Common error codes include `MISSING_AUTH`, `INVALID_API_KEY`, `PERSONAL_ACCESS_TOKENS_NOT_ENABLED` (403: personal access tokens are turned off for the token's owner), `INSUFFICIENT_SCOPES`, `PROJECT_NOT_FOUND`, `OBJECT_NOT_FOUND`, `FILE_NOT_FOUND`, `RATE_LIMITED`, `PROJECT_NOT_READY`, and `SERVICE_UNAVAILABLE`.
+
+An id the API reads that is not well formed, whether in the path, the query or the body, is answered `400` with a code naming the kind of id it should have been: `INVALID_PROJECT_ID`, `INVALID_ORG_ID`, `INVALID_TEAM_ID`, `INVALID_CARD_ID`, `INVALID_COMMENT_ID`, `INVALID_TAG_ID`, `INVALID_LINK_ID`, `INVALID_SPRINT_ID`, `INVALID_STATUS_ID`, `INVALID_USER_ID`, `INVALID_OBJECT_ID`, `INVALID_SESSION_ID`, `INVALID_CHAT_ID`, or `INVALID_RUN_ID`. `error.details.field` names the parameter or body field that held it:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_TEAM_ID",
+    "message": "teamId is not a team id",
+    "details": { "field": "teamId" }
+  }
+}
+```
+
+A project id may carry its branch as `{projectId}--{branchName}` where the reference says so. A well-formed id that names nothing you can see is still `404`. A card history precondition (`expectedHistoryHeadId`, `expectedHistoryHeadIds` or `If-Match`) that is not a card history head id is `400` with `INVALID_HISTORY_PRECONDITION`.
+
+Each operation's 400 in the API reference lists the codes its own ids can produce.
 
 ## Rate Limits
 

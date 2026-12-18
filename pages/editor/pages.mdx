@@ -103,6 +103,7 @@ The **Bindings** tab has two views:
 | **Number** | A count, sum, average, minimum, or maximum over matching objects. |
 | **Tree** | An object and its children, nested up to a chosen depth. |
 | **Task Cards** | Task Cards filtered by status, tag, or linked object. |
+| **Issues** | Objects with errors, merge conflicts, reference inconsistencies, out-of-date values, or TBDs, as the [Validation](/pages/editor/widgets/validation) panel finds them. |
 | **Project** | The project's name, README, and tags. |
 | **Asset** | The uploaded file of a reference object, such as an image, video, or 3D model file. |
 | **3D** | A part studio or assembly's 3D model, as built at the page's source. See [Showing 3D Models](#showing-3d-models). |
@@ -122,6 +123,8 @@ For **Object**, **List**, and **Tree** bindings, name, type, value, unit, and di
 A **Number** binding combines values without unit conversion. If the matching objects use different units, the binding reports a mixed-units warning.
 
 **Task Cards** bindings always read the project's current cards. They are not versioned with commits, and a card can link to different objects on each branch.
+
+An **Issues** binding uses the same rules as the Validation panel, so a page and the panel agree on what counts as an issue. Choose which kinds of issue to include, and optionally limit it to object **Types**, **Tags**, or an object and everything **Inside** it. Objects come most urgent first: errors, then merge conflicts, inconsistencies, out-of-date values, and TBDs. Each object is listed with its own issues and its path in the model. Unlike the panel, the binding doesn't group objects under the error or out-of-date value that caused them, and it leaves out reviews. Published pages show the issues as they were at the commit the page shows.
 
 Every binding can have a **Label**, which the page and the published view's data panel show instead of the key.
 
@@ -338,9 +341,20 @@ for (const page of davinci.meta.pageLinks.pages) {
 
 ### Charting A Value Over Time
 
-A **History** binding returns one object's value at each commit that changed it, oldest first, for trend charts such as mass margin over the life of the project. Each point has the commit, its time and message, and the value as it was calculated when that commit was made.
+A **History** binding returns one object's value at each commit that changed it, oldest first, for trend charts such as mass margin over the life of the project. Each point has the commit, its time and message, and the value as it was calculated when that commit was made. A script reads the points from `davinci.data.<key>.points`.
 
-- **Field** defaults to `value`, the object's resolved value. Other fields use dot paths.
+- **Value** picks which of the object's values to chart, from the same list the object's History view plots:
+
+  | Object | Values |
+  | --- | --- |
+  | Attribute, constraint, resource | Value (the main value) |
+  | Test | Observed value |
+  | Task | Duration (the main value), progression in % |
+  | Action, capability | Duration |
+  | Risk | Probability (the main value), criticality, priority |
+  | Part studio | Mass in g (the main value when built), volume, surface area, and other computed properties |
+
+  Leave it on the main value, or choose **Another field** to chart any field by its dot path.
 - **Points** keeps the most recent changes: 50 by default, up to 200.
 - History reads commits only, so uncommitted edits appear after the next commit. An object that has never been committed returns an error.
 
@@ -374,7 +388,7 @@ Bindings and sources have size limits:
 | Bindings JSON | 32,768 characters |
 | Bindings per page | 100 |
 | Pinned commits per page | 8 |
-| Rows per List or Task Cards binding | 500 |
+| Rows per List, Task Cards, or Issues binding | 500 |
 | Fields per binding | 40 |
 | Tree depth | 8 levels (2,000 objects) |
 | History points | 200 |
@@ -488,6 +502,7 @@ The published page opens with a header showing the Davinci logo, which links to 
 
 - **Data**: a panel listing every binding with the objects and values it resolved to, the branch, the commit, and any pinned commits.
 - **Print**: prints the page.
+- **Full screen**: shows the page across the whole screen, without the header. Press Esc to exit. Not shown in browsers that can't make a page full screen, such as Safari on iPhone.
 - **Out of date**: shown when the branch has commits newer than the page's last update.
 
 Every page ends with a small Davinci logo and the line **Made in Davinci**. It appears in the editor preview, on the published page, and in exports.

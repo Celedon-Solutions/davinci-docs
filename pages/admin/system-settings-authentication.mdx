@@ -199,6 +199,15 @@ Enter a comma-separated allowlist of domains that may register (for example, `ex
 
 Email-domain policy is separate from SSO or LDAP group policy. A deployment can use both domain routing and provider-side access restrictions.
 
+## Web Search Domains
+
+The **Web Search Domains** section controls which sites the agent's web search may return, for web and image results alike, whichever LLM or search provider the deployment uses:
+
+- **Allowed** — when set, search returns results only from these domains (up to 50). Leave it empty to allow any domain.
+- **Blocked** — search never returns results from these domains.
+
+Separate domains with commas. Each domain also covers its subdomains, so `nasa.gov` includes `mars.nasa.gov`. Davinci saves `https://www.nasa.gov/missions` or `*.nasa.gov` as `nasa.gov`. Saved changes reach searches within a minute, without a restart.
+
 ## Rate Limits
 
 The **Rate Limits** section sets how many requests one client address may make to the Routing Server before it answers "Too many requests":
