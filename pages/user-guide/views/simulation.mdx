@@ -6,11 +6,12 @@ icon: /images/objecticons/simulation.svg
 ## Description
 
 A Davinci Simulation is a **compiled Solution Space**. You set it up once (mesh the
-geometry and apply a parametric boundary-condition program), compile it once (a
-certified reduced-order model with adversarial full-order gates), and from then on
-every parameter combination answers instantly — live 3-D fields, sliders on every
-declared parameter, quantities of interest, and a reduction-error certificate on
-every answer. A full-order verification solve is available at any point of the
+geometry and apply a parametric boundary-condition program), compile it once (the
+mesh grows until every quantity of interest meets the accuracy you declared for it,
+and the Solution Space is checked against direct solves across the parameter box),
+and from then on every parameter combination answers instantly — live 3-D fields,
+sliders on every declared parameter, quantities of interest, and an error certificate
+on every answer. A direct-solve verification is available at any point of the
 parameter box.
 
 The compiled route covers steady **thermal** conduction (with convection, flux,
@@ -19,7 +20,7 @@ radiation and temperature-dependent conductivity), linear **structural** statics
 multi-body assemblies) and their **thermo-elastic** coupling as Class A physics; the
 Class B fragments (modal, harmonic, random vibration, shock, acoustic, rotor tone
 sweep, transient thermal, transient structural, laminar flow) and the optics stack (optical surfaces and
-trains) are gate-validated against full-order references and offered by default, as
+trains) are gate-validated against direct solves and offered by default, as
 are system simulations (see "System simulations"); geometry axes ride behind an admin
 flag (see "Advanced capabilities").
 
@@ -74,11 +75,11 @@ of the parameter box; an explicit `dt` that resolves less is refused with the on
 would, and a history is at most 20,000 steps. Omit `n_modes` too: a sudden load excites
 modes far above the first, and the compile computes 60 and keeps the fewest that leave
 at most 6% of the loads' static deflection to the modes it drops. With too few modes the
-history misses those modes' ringing, and the full-order gate below refuses it. `peak_dynamic_displacement` (the largest
+history misses those modes' ringing, and the direct-solve gate below refuses it. `peak_dynamic_displacement` (the largest
 surface |u| anywhere in the history) and `dynamic_displacement_at_time(time=...)` are its
 QoIs; the static kinds still read the steady solve under the full loads, so an undamped
 step's peak reads about twice `max_displacement`. The compile gates the history against a
-full-order Newmark integration on the same step (5%).
+direct Newmark integration on the same step (5%).
 
 ```python
 force(select.plane("+x"), total=[0.0, 0.0, -F], profile=step_profile()),
@@ -92,7 +93,9 @@ qoi("at 5 ms", kind="dynamic_displacement_at_time", time=quantity(5, "ms")),
 **Geometry**: pick the object to simulate. Assemblies export as one multi-body STEP
 (bodies become `part_1..part_N`; touching bodies bond).
 
-**Target nodes**: the mesh auto-sizer target (clamped to the server maximum).
+**Accuracy**: there is no node count to set. The mesh is sized by each QoI's `mesh_tol`
+and `compile_tol` in the BC program (see "Key results and trust"); a part that needs
+finer elements than the rest takes `partMeshRefine`.
 
 **Set Up**: meshes the geometry and runs the BC program. The 3-D view paints the
 mesh with every selection the program made (clamps, loads, temperatures, optical
@@ -307,43 +310,69 @@ display at its default size.
 ### Key results and trust
 
 **Key results** lists every declared QoI at the current point. The certificate chip
-reports the Class A error bound at the point (or the family's surrogate-certified
+reports the Class A error bound at the point (or the geometry family's certified
 bound, or the held-out gate result for Class B fragments); a point outside the
 certified envelope is flagged amber.
 
-The certificate answers "did the reduced model reproduce Davinci's full-order model on
-this mesh?" It does not establish constitutive correctness or that the boundary
-conditions represent reality — treat it as reduction evidence, not validation.
+The certificate answers "does the Solution Space reproduce a direct solve of Davinci's
+model on this mesh?" It does not establish constitutive correctness or that the boundary
+conditions represent reality — treat it as compile evidence, not validation.
 
-**Mesh convergence** is a separate claim and is measured separately. A compile meshes
-the part with quadratic tetrahedra, adapts the mesh to the declared QoIs (adjoint-based
-error indicators, two or three remesh loops within the node budget, at least two
-elements through every wall the budget allows; the size field is smoothed and graded,
-mirrored across the part's own symmetry planes and kept within about a 3:1 range, so an
-adapted mesh reads as a mesh and not as patches) and then re-solves every measurable QoI
-on a mesh with twice the nodes. What that acceptance check found is stated in the
-"What these numbers rest on" panel, in each QoI export row and in `QuerySimulation`'s
-output:
+**Accuracy is declared per QoI**, not as a node count. Each `qoi(...)` takes two
+optional tolerances:
 
-- *converged* — the QoI moved less than the tolerance (2%) against the finer mesh;
-  the remaining discretisation error is estimated by Richardson extrapolation.
-- *mesh-dependent* — a peak stress on a rigid `fix()` is a singularity of the model and
-  grows without bound under refinement. It is served with its measured drift, never as
-  converged; support the part on a compliant `bearing()` or `spring()` for a peak that
-  converges.
-- *not measured* — optics, optical-surface and flow QoIs have no bare-mesh evaluator
-  yet; their reduction certificate still holds, their discretisation error is not
-  measured. Assemblies, geometry axes and flow studies keep a uniform mesh (the record
-  says why).
+- `mesh_tol` — how far the value may sit from the mesh-converged answer. Default 5%.
+- `compile_tol` — how far the Solution Space's answer may differ from a direct solve at
+  the same point. Default 1%.
 
-A QoI that has not converged at the node budget is not served at all: the compile refuses
-with `does not converge under mesh refinement` and the recipe (raise **Target nodes**, or
-narrow what the QoI reads).
+A fraction (`mesh_tol=0.02` or `"2%"`) is read against the QoI's value; a temperature's
+against the temperature span of the field, and a frequency or contact margin against the
+larger of its value and 1.
+An absolute tolerance is a quantity in the QoI's own unit (`"0.1 mm"`, `"5 MPa"`). Ask for
+the accuracy the decision needs: at second-order convergence, halving `mesh_tol` costs
+about 2.8 times the nodes. The setup report lists each QoI's two tolerances and whether
+its mesh error can be measured.
+
+**Mesh convergence** is measured separately from the certificate. A compile meshes the
+part with quadratic tetrahedra at the deployment's start budget and adapts the mesh to
+the declared QoIs (adjoint-based error indicators, two or three remesh loops, at least
+two elements through every wall the budget allows; the size field is smoothed and
+graded, mirrored across the part's own symmetry planes and kept within about a 3:1
+range, so an adapted mesh reads as a mesh and not as patches). It then re-solves every
+measurable QoI on a mesh with twice the nodes and estimates each QoI's remaining
+discretisation error. While a QoI's estimate is over its `mesh_tol`, the compile raises
+the node budget to what the observed convergence rate predicts and measures again, up
+to three times and up to the deployment's node cap (the mesher lands within a few
+percent of the count it is asked for). What it found is stated in
+the "What these numbers rest on" panel, in each QoI export row and in
+`QuerySimulation`'s output:
+
+- *within its mesh tolerance* — the estimated error meets `mesh_tol`, measured against
+  the finer mesh (Richardson extrapolation estimates what remains).
+- *over its mesh tolerance* — the node cap, the memory available or the job deadline
+  stopped the growth first. The QoI is still served, with its estimated error and about
+  how many nodes would meet its tolerance. Loosen `mesh_tol`, refine the part that drives
+  it with `partMeshRefine`, or ask your administrator to raise the node cap.
+- *mesh-dependent* — a peak stress on a rigid `fix()` (or one that does not converge at a
+  sharp re-entrant corner) is a singularity of the model and grows without bound under
+  refinement. It never drives the mesh growth, and it is served with its measured drift,
+  never as converged; round the corner, support the part on a compliant `bearing()` or
+  `spring()`, or read a mean or a region QoI for a value that converges.
+- *not measured* — optics, optical-surface, electromagnetic and transient structural
+  QoIs have no direct solve on a bare mesh yet, and a geometry family meshes each
+  geometry itself; their certificate still holds, their discretisation error is not
+  measured. Assemblies and flow studies keep a uniform mesh, which is still measured and
+  grows uniformly.
+
+The compile tolerance is reported the same way: *met* or *unmet* against the gate's
+direct solves (or a certified bound, where a Class A certificate covers the QoI), or
+*not measured* where the physics' gate checks its fields rather than that QoI (the record
+says what the gate holds; a `compile_tol` declared tighter than that is *unmet*).
 
 **Design space** (LHS sampling with backend or WebGPU evaluation) plots QoIs across the
 box; hover a sample to jump the live view to it. With advanced workflows enabled the
 panel also shows sensitivity jets, a certified tolerance Monte Carlo, verify-at-point
-(a full-order solve compared field by field) and the compile gate record.
+(a direct solve compared field by field) and the compile gate record.
 
 ## System simulations
 
@@ -567,7 +596,7 @@ material.
 to jump there), the surface peak against time, and with a damage QoI the damage field and
 the rainflow exceedance curve of the worst node.
 
-**Trust.** The compile asserts the superposition against a full-order solve at random
+**Trust.** The compile asserts the superposition against a direct solve at random
 channel weights (1e-6) and that the relieved cases leave no load on the solver's support,
 and refuses a part whose FE mass differs from the system body's by more than 0.5% (centre
 of mass 1% of the radius of gyration, inertia 2%). Each run is checked for quasi-static
@@ -658,12 +687,13 @@ runs (or makes a new, ungated one), `VerifySimulation` re-runs a scenario at a p
 point under the compile's gates, and `CaptureSimulationView` shows the assembly posed at
 an instant of a run, with its signals plotted.
 
-`VerifySimulation` compares every QoI it can value on the full-order model — steady
-thermal and structural kinds, the dynamics kinds (a full-order modal build of the
-same mesh), transient thermal kinds (the full-order march), transient structural kinds
-(the mesh's own modes and full-order static solutions), flow kinds (the full-order
+`VerifySimulation` compares every QoI it can value with a direct solve — steady
+thermal and structural kinds, the dynamics kinds (a direct modal build of the
+same mesh), transient thermal kinds (the direct march), transient structural kinds
+(the mesh's own modes and direct static solutions), flow kinds (the direct
 steady solve) and the optical wavefront / line-of-sight kinds (a dense retrace) —
-against the Solution Space, and restates the compile's mesh-convergence record.
+against the Solution Space, reports each QoI's difference against its `compile_tol`,
+and restates the compile's mesh-convergence record.
 `CaptureSimulationView` paints mesh fields; on an optics study `field: "wavefront"`
 renders the result view's own optics figures (wavefront map, PSF, MTF, encircled energy)
 with the image-quality summary instead. A transient frame
