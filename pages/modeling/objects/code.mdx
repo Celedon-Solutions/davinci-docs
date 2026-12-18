@@ -40,11 +40,19 @@ Other programming languages are supported for storage and syntax highlighting bu
 
 <Info>Non-executable languages are useful for storing implementation code, generated code, or reference implementations alongside your model. They provide syntax highlighting but no execution capabilities.</Info>
 
-### SVG and HTML
+### SVG, HTML, and Markdown
 
-SVG and HTML code objects do not run. Instead, the [Code view](/pages/user-guide/views/code#svg-and-html-preview) opens them in **Preview**, which shows the rendered graphic or page and redraws as the code changes.
+SVG, HTML, and Markdown code objects do not run. Instead, the [Code view](/pages/user-guide/views/code#svg-and-html-preview) opens them in **Preview**, which shows the rendered graphic, page, or formatted document and redraws as the code or any referenced model object changes.
 
-An SVG code object can also be used as an image: insert it into a document as an [image block](/pages/modeling/objects/documents#image-blocks) or embed it in slides. The image updates whenever the SVG code changes. When you drop an `.svg` file into the Editor, choose **Import as Editable Code** to create an SVG code object, or **Upload as Reference** to keep it as a fixed image file.
+Inside SVG (`<text>`, `<tspan>`, `<title>`, `<desc>`), HTML (text nodes and `alt`, `title`, `aria-label`, `placeholder` attributes), and Markdown (prose, headings, lists, tables, link text, and image alt text outside code blocks), you can embed live model references using `[uuid.field]` tokens while keeping the stored source intact:
+
+- `[uuid.name]`: Object name
+- `[uuid.shortName]`: Object short name
+- `[uuid.value]`: Formatted value including units, constraint expression, resource amount, task duration, risk expected loss, requirement satisfaction, or test result
+- `[uuid.date]`: Formatted start date
+- `[uuid.status]`: Constraint, requirement, task, or test status
+
+An SVG code object can also be used as an image: insert it into a document as an [image block](/pages/modeling/objects/documents#image-blocks), embed it in slides, or place it on a dashboard. The rendered image updates whenever the SVG code or any referenced object changes. When you drop an `.svg` file into the Editor, choose **Import as Editable Code** to create an SVG code object, or **Upload as Reference** to keep it as a fixed image file.
 
 ## Referencing Model Objects
 

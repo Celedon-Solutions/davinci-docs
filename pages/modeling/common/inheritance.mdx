@@ -98,6 +98,30 @@ The picker only allows inheritable object types that are valid children of the s
 A base and its specialization must have the same object type. For example, a Part can extend another Part, but it cannot extend a Requirement.
 </Note>
 
+## Inheriting from an Existing Object
+
+If you already have a standalone object and want it to inherit from an existing base of the same type without recreating it, use **Inherit from Object**:
+
+1. Right-click the standalone object in the Index and select **Inherit from Object**, or click **Inherit** in the object's **Properties** header.
+2. Choose the base object from the picker (incompatible types, ancestors, descendants, and existing extensions of the object are unavailable).
+3. Review the preview summary — showing how many matching children will link, how many inherited children will be added, how many local children stay as-is, and whether references remain a local override — then confirm **Inherit**.
+
+When you attach inheritance:
+
+- Fields matching the base (including case-insensitive trimmed names) stop storing separate overrides and stay synced with the base.
+- Differing fields stay as local overrides.
+- Direct children are matched recursively by exact type and unique case-insensitive name (falling back to unique `shortName`), linking matching standalone children in place and adding sparse counterparts for unmatched base children.
+- Local-only children and children with ambiguous names stay as-is.
+- To switch a specialization to a different base, sever its inheritance first and then attach the new base.
+
+## Type-Level and Subclass Template Links
+
+You can configure a default **Inherit from** template object on any inheritable canonical type (**Project Settings → Schema → Base Types**) or subclass (**Project Settings → Schema → Project Subclasses**):
+
+- **New objects**: Creating an object in the editor or generating objects with the Davinci Agent automatically attaches `extends` to the resolved template object (subclass link if set, otherwise base-type link) and mirrors its sparse counterpart children, while keeping newly authored local children and domain-specific attributes.
+- **Cycle protection**: Auto-linking is skipped whenever creating under the target parent would form an inheritance or containment cycle (such as creating inside the template object itself).
+- **Manual Apply**: Changing or clearing a template link does not modify existing objects. Click **Apply** on a Base Type or Subclass row (or run `ApplyLinkedInheritance` in the agent) to preview and attach existing standalone objects in one undoable batch. Objects that already extend another base are skipped and reported; when both a base type and a subclass link distinct templates, the preview explicitly surfaces chaining the subclass template onto the base-type template.
+
 ## Inherited Structure
 
 When an inheritable object contains inheritable children, Davinci creates corresponding specialized children. These are **structural counterparts**: they mirror the base hierarchy while allowing local field overrides.
@@ -163,10 +187,9 @@ Revert to Base affects the complete specialization subtree. Use field-level Resy
 
 Use **Sever Inheritance** when a specialization should become a standalone object that no longer follows its base:
 
-1. Right-click the specialization in the Index.
-2. Select **Sever Inheritance**.
-3. Review the confirmation.
-4. Confirm **Sever**.
+1. Right-click the specialization in the Index and select **Sever Inheritance**, or click **Extends** (where the link icon turns into **×** on hover) in its **Properties** header.
+2. Review the confirmation.
+3. Confirm **Sever**.
 
 <Frame>
     <img height="560" noZoom src="/images/inheritance-sever-menu.png" />

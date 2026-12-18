@@ -38,25 +38,25 @@ The **Depth** setting controls how many levels deep the matrix queries from the 
 Filters refine which objects appear as rows in the matrix.
 
 #### Type Filters
-The **Types** dropdown lets you select which object types to include. By default, "Show All" includes every type. Check specific types to include only those types.
+The **Types** dropdown lets you select which object types to include. By default, "Show All" includes structural and modeling types (excluding attributes and constraints so leaf equations do not clutter standard matrices). When specific types are selected, parent containers (such as packages) only appear if their type is also selected. To build a matrix whose rows are constraint or attribute objects—such as a project-wide safety bounds or KPP list—explicitly check **Constraint** or **Attribute** in **Types**.
 
 #### Tag Filters  
 The **Tags** dropdown filters rows by object tags. This powerful filter narrows results to specific categories.
 
-#### Field and Child Attribute Filters
-The **Filters** dropdown lets you filter rows either by direct properties on the row object (`Row Object Fields`) or by the values of child attributes owned by—or inherited by—each row object (`Child Attribute Filters`):
+#### Field, Child Attribute, and Child Constraint Filters
+The **Filters** dropdown lets you filter rows by direct properties on the row object (`Row Object Fields`), by the values of child attributes (`Child Attribute Filters`), or by the values/satisfaction of child constraints (`Child Constraint Filters`) owned or inherited by each row object:
 
-- **Attribute matching**: Pick or type the child attribute's `name` or `shortName`. Inherited attributes from an `extends` base object are matched automatically.
-- **Comparison operators**: Use `==` and `!=` for enums and text, or `>`, `<`, `>=`, and `<=` for numbers with optional units. Compatible units (such as `500 g < 1 kg` or `0.5 MUSD > 120000 USD`) are converted automatically using the same unit library as equations, including your project's custom units (for example, define `kUSD` as `1000 USD`). Incompatible units do not match.
-- **AND / OR combinations**: Choose **Match All (AND)** or **Match Any (OR)** when combining multiple attribute conditions.
-- **Missing attributes**: Rows whose object does not have the target attribute are excluded by default (**Missing: Exclude Row**), with an option to retain them (**Missing: Keep Row**). Missing attributes are checked before `!=` is evaluated so objects without the attribute are never accidentally included by a not-equals rule.
+- **Attribute & constraint matching**: Pick or type the child attribute or constraint's `name` or `shortName`. Inherited attributes and constraints from an `extends` base object are matched automatically.
+- **Comparison operators**: Use `==` and `!=` for enums, text, and constraint states (`True`, `False`, `TBD`, `Error`), or `>`, `<`, `>=`, and `<=` for attribute numbers with optional units. Compatible units (such as `500 g < 1 kg` or `0.5 MUSD > 120000 USD`) are converted automatically using the same unit library as equations, including your project's custom units (for example, define `kUSD` as `1000 USD`). Incompatible units do not match.
+- **AND / OR combinations**: Choose **Match All (AND)** or **Match Any (OR)** when combining multiple conditions.
+- **Missing attributes/constraints**: Rows whose object does not have the target attribute or constraint are excluded by default (**Missing: Exclude Row**), with an option to retain them (**Missing: Keep Row**). Missing entries are checked before `!=` is evaluated so objects without the child are never accidentally included by a not-equals rule.
 
-<Info>Type, tag, object field, and child attribute filters combine together—objects must satisfy all active filter categories to appear as rows.</Info>
+<Info>Type, tag, object field, child attribute, and child constraint filters combine together—objects must satisfy all active filter categories to appear as rows.</Info>
 
 #### Filtering Step Chain Results
-When the first column has a step chain (for example, Scope is a base definition such as `Org` and the first column follows `inheritance (in) [entity]`), the **Filters** dropdown's object field and child attribute filters apply to the objects that chain returns, not to the scope object. Scope objects whose chain returns no matching objects are left out of the matrix.
+When the first column has a step chain (for example, Scope is a base definition such as `Org` and the first column follows `inheritance (in) [entity]`), the **Filters** dropdown's object field, child attribute, and child constraint filters apply to the objects that chain returns, not to the scope object. Scope objects whose chain returns no matching objects are left out of the matrix.
 
-To filter inside any column's chain instead, add an **attributeFilter** step with **+ Step**. It takes an attribute name or short name, an operator, a value, an optional unit, and whether objects without the attribute are excluded or kept.
+To filter inside any column's chain instead, add an **attributeFilter** or **constraintFilter** step with **+ Step**. It takes an attribute or constraint name or short name, an operator, a target value (plus an optional unit for attributes), and whether objects without the target child are excluded or kept.
 
 ### Row Sorting
 
@@ -131,12 +131,12 @@ The **Field** dropdown determines what data the column displays. Available field
 
 Selected columns can apply a background color when their resolved cell value matches a rule. Add rules from **Styling** in the column settings, then choose:
 
-- A text or number comparison value
+- A text, number, or boolean (`True` / `False`) comparison value
 - An operator: equals, not equals, contains, or a numeric comparison
 - A background color
 - Whether the color applies to the matching **cell** or the entire rendered **row**
 
-Rules run in order; the first matching rule in a column wins. When more than one column has a row rule that matches, the leftmost matching column wins. Only non-empty strings and finite numeric values are styled. Empty cells, booleans, arrays, objects, and composite displays such as name-and-value do not apply a rule.
+Rules run in order; the first matching rule in a column wins. When more than one column has a row rule that matches, the leftmost matching column wins. Non-empty strings, finite numbers, and booleans (`true`/`false` as well as `Satisfied`/`Unsatisfied` for logical status cells) are styled. Empty cells, arrays, objects, and composite displays such as name-and-value do not apply a rule.
 
 ## Field-Specific Configuration
 

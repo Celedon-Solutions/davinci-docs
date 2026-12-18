@@ -27,9 +27,14 @@ From the Project Subclasses panel, you can:
 
 The base object type is selected when the subclass is created and cannot be changed later. If a classification should apply to a different base type, create a new subclass for that type.
 
-## Assigning a Subclass
+## Assigning and Changing a Subclass
 
-You can create an object with a project subclass directly from the **Add Object** menu in the Index by selecting the subclass under its base object type, or assign a subclass through the Davinci Agent and model importers when the subclass's base type matches the object type. Davinci displays the object's effective subclass as a read-only badge in the Properties header.
+You can assign, change, or clear a project subclass on any matching object in several ways:
+
+- **Properties header**: When a project defines subclasses for the object's type, click the **Subclass** trigger next to **Inherit** / **Extends** (or click the active subclass chip) to open the subclass picker. Hovering an explicitly assigned subclass chip turns its color dot into a `×` button to clear or reset the subclass.
+- **Index context menu**: Right-click one object or a multi-selection of objects sharing the same base type and choose **Subclass** to assign, change, or clear their subclass together.
+- **Add Object menu**: Create an object already classified with a project subclass directly from the **Add Object** menu in the Index by selecting the subclass under its base object type.
+- **Davinci Agent & importers**: Assign or clear subclasses through the Davinci Agent (`ManageInheritance`) and model importers when the subclass's base type matches the object type.
 
 Subclasses can also be used in structured relationship endpoint definitions. An endpoint can specify both a base type and a subclass, allowing the relationship to accept only the intended specialized objects.
 
@@ -42,7 +47,18 @@ Project subclasses and object inheritance answer different questions:
 - **Subclass**: What project-defined category does this object belong to?
 - **Inheritance**: Which base object supplies this object's fields and model structure?
 
-An object can have both. A specialization can inherit the effective subclass from its base through its `extends` chain unless it has its own applicable assignment. The subclass badge describes the effective classification; the inheritance link describes the base object.
+An object can have both. A specialization inherits the effective subclass from its base through its `extends` chain unless it sets its own local subclass override:
+
+- An inherited subclass chip can be clicked to override the classification locally for that specialization.
+- A locally overridden subclass can be reset back to the base object's subclass by clicking the `×` dot on hover or via the **Subclass** picker/context menu.
+
+### Base-Type Options and Linked Template Objects
+
+Both canonical base types (**Project Settings → Schema → Base Types**) and individual subclasses can configure default appearance (`icon`, `color`, diagram `shape`), `definitions`, and an optional **Inherit from** template object (`baseObjectId` — a local object of that same inheritable base type):
+
+- **Live profile merging**: Subclass `icon`, `color`, `shape`, and `baseObjectId` override base-type options when set, otherwise falling back to the base-type option and then the canonical default. Base-type `definitions` are prepended to subclass `definitions` for agent generation.
+- **Additive template creation**: When an effective `baseObjectId` is linked, newly created objects in the editor and newly generated objects from the Davinci Agent automatically extend that template (`extends`) while still keeping their own generated local children and domain-specific attributes (unlike explicit `inheritanceIds` reuse, which creates carbon-copy instances).
+- **Explicit propagation only**: Editing or clearing a `baseObjectId` link never retargets or severs existing objects automatically. Use **Apply** in the Schema tab (or `ApplyLinkedInheritance` in the agent) to preview and attach existing standalone matching objects. Objects that already extend another base are skipped and reported so you can sever them manually first. When both a base type and a subclass link distinct templates, Apply explicitly previews chaining the subclass's template object onto the base type's template object.
 
 Use subclasses when you need project-specific categories, filtering, or relationship endpoint typing. Use inheritance when you need a reusable object definition with synchronized fields and structural counterparts.
 
