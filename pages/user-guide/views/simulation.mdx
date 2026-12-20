@@ -131,11 +131,11 @@ system route:
 - `model.value("[<attribute id>]")` is an attribute's value, as a quantity in its unit. As a
   `param()` default it binds the parameter to the attribute: the simulation answers at the
   attribute's current value while it stays inside the declared range, without a new setup.
-- `model.table("[<attribute id>]")` is a tabulated attribute (columns with units, read with its
-  own interpolation and extrapolation). It is accepted wherever a table is: a vibration PSD, a
-  shock response spectrum, a load's `profile=`.
+- `model.table("[<attribute id>]")` reads an interpolated attribute as a lookup table (columns with
+  units, read with the attribute's own interpolation and extrapolation). It is accepted wherever a
+  table is: a vibration PSD, a shock response spectrum, a load's `profile=`.
 - `model.package("[<package id>]")["<name>"]` reads one attribute of a package by name, as a
-  table when it is tabulated.
+  table when it is interpolated.
 
 ```python
 def boundary_conditions(mesh, select, param):

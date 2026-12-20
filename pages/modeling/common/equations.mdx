@@ -271,7 +271,7 @@ QoI references work in attribute values, [risk metrics](/pages/modeling/objects/
 
 ### Curves from simulations
 
-A tabulated attribute can take a whole curve from a simulation as its value:
+An [interpolated](/pages/modeling/objects/attributes#interpolation) attribute can take a whole curve from a simulation as its value:
 
 ```text
 [power-system](scenario=eclipse).series("bus voltage")
@@ -280,8 +280,8 @@ A tabulated attribute can take a whole curve from a simulation as its value:
 
 - `.series("signal")` reads a signal's history from the system run at that point, as rows of time and value. It needs a completed run at the point. A study's surrogate answers only scalar QoIs.
 - `.spectrum("qoi")` reads the curve behind a field simulation's `response_psd` or `response_srs` QoI, as rows of frequency and value.
-- Give the attribute two tabulation columns. The curve converts into the columns' units, so a history in seconds and volts fills columns in `ms` and `mV`. When a run records both sides of an event at the same instant, the table keeps the value after the event.
-- Read the curve back with `.interp(x)`, like any other tabulated attribute.
+- Give the attribute two interpolation columns. The curve converts into the columns' units, so a history in seconds and volts fills columns in `ms` and `mV`. When a run records both sides of an event at the same instant, the curve keeps the value after the event.
+- Read the curve back with `.interp(x)`, like any other interpolated attribute.
 
 ## Unit Referencing
 Values can reference units inline, such as `10 kg`, where the number is associated with the unit.

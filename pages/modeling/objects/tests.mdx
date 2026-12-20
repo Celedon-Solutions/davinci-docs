@@ -54,7 +54,7 @@ Both results carry their units. As with other equation-based results, the verdic
 
 ### Verification by Analysis
 
-An Analysis test whose observed value reads a simulation answer verifies a requirement by analysis. Create one from a simulation's result view, with the ✓ beside a key result (**Verify a requirement**): pick the requirement and the limit attribute it owns, or type a threshold. The agent's `CreateAnalysisVerification` tool does the same. The test gets:
+An Analysis test whose observed value reads a simulation answer verifies a requirement by analysis. Create one from a simulation's result view, with the ✓ beside a key result (**Verify a requirement**): pick the requirement and the attribute that holds its limit (or type a threshold), and whether the result must not exceed the limit or must not fall below it. The agent's `CreateAnalysisVerification` tool does the same. The test gets:
 - the simulation reference as its **Results Value**;
 - Pass and Fail criteria on the right side of the limit;
 - a `verify` link to the requirement;
