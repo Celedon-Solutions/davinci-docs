@@ -3232,6 +3232,14 @@ paths:
         A tool that refuses answers `422` with the tool's own message. Permission
         refusals are deliberately indistinguishable from "no such tool" — a key cannot
         use the error to discover what it is not allowed to do.
+
+        A tool still running after about 100 seconds — a simulation setup or a compile,
+        as a rule — answers `202` with its `runId` and keeps running. Ask for its state
+        with `getToolRun` until `status` is no longer `running`; the result is there once
+        it is. The session stays open and its project keeps running while the tool does,
+        though a run that outlasts the session's grant still needs `getSession` to renew
+        it, as any session does. The SDKs' `invokeTool` waits through a `202` and returns
+        the result as though the call had not been cut short.
       security:
         - ApiKeyBearer: []
       x-routing-server-source: RoutingServer/agent/agent.routes.js
@@ -3284,6 +3292,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvokeToolResponse'
+        '202':
+          description: |
+            The tool is still running. The body names the run and says how to ask for
+            its state; `status` is `running`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRun'
         '400':
           description: |
             Invalid request. Error code is `MISSING_TOOL_TARGET`, `INVALID_TOOL_TARGET`,
@@ -3321,6 +3337,73 @@ paths:
             The tool ran and refused: bad arguments, a precondition it needs, or a
             permission your credential does not hold. Error code is `TOOL_ERROR` and the
             message is the tool's own.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v2/projects/{projectId}/sessions/{sessionId}/tools/runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/ToolRunId'
+    get:
+      operationId: getToolRun
+      tags: [Tools]
+      summary: The state of a tool that was still running
+      description: |
+        A tool invocation answered `202` keeps running; this reads where it is.
+        `status` is `running`, `completed` or `failed`. A completed run carries the
+        tool's result as `invokeTool` would have returned it, `isError` included: a
+        tool that refused is reported in the body, since this request asked for the
+        run's state and it has one. A failed run's `error` says why the tool could not
+        finish.
+
+        A finished run is kept for 30 minutes, and only while its session is open.
+        Reading it counts as activity on the session.
+      security:
+        - ApiKeyBearer: []
+      x-routing-server-source: RoutingServer/agent/agent.routes.js
+      x-required-scopes: [projects:write]
+      x-sdk-methods:
+        typescript: session.getToolRun
+        python: session.get_tool_run
+      responses:
+        '200':
+          description: The run's state, and its result once it has one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRun'
+        '400':
+          description: |
+            A malformed id is answered with the code for its kind, and `error.details.field`
+            names it: `INVALID_PROJECT_ID` for `projectId`, `INVALID_SESSION_ID` for
+            `sessionId` and `INVALID_RUN_ID` for `runId`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: |
+            No such session (`SESSION_NOT_FOUND`), or no such run in it
+            (`TOOL_RUN_NOT_FOUND`): a finished run is forgotten after 30 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: |
+            The project this session opened is no longer running. Error code is
+            `PROJECT_NOT_RUNNING`.
           content:
             application/json:
               schema:
@@ -7993,6 +8076,14 @@ components:
         type: string
         format: uuid
       description: Evaluation-run or Test-run id returned by its create operation.
+    ToolRunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Tool-run id from an `invokeTool` that answered `202`.
     DataPlaneOwnerId:
       name: ownerId
       in: path
@@ -12984,6 +13075,47 @@ components:
           type: object
           description: Present when the tool returns structured output as well as text.
           additionalProperties: true
+      additionalProperties: true
+    ToolRun:
+      type: object
+      required: [sessionId, runId, toolbox, tool, status, startedAt]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        toolbox:
+          type: string
+        tool:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, failed]
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          description: Present once the run has finished.
+        message:
+          type: string
+          description: |
+            Present while the run is going: says how to ask for its state.
+        isError:
+          type: boolean
+          description: Present when `completed`; true when the tool refused.
+        content:
+          $ref: '#/components/schemas/ToolResultContent'
+        structuredContent:
+          type: object
+          description: Present when the completed tool returned structured output as well as text.
+          additionalProperties: true
+        error:
+          type: string
+          description: Present when `failed`; why the tool could not finish.
       additionalProperties: true
     ToolResultContent:
       type: object

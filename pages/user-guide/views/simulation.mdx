@@ -261,9 +261,14 @@ sky (through the effective focal length). Its displays:
   pixel centres inside its radius, so the two can differ by the pixel sampling.
 - **Surface motion and figure**: for every optic and every segment, the decenters
   (dx, dy) and despace in µm and the tip, tilt and clock in µrad, in the surface's local
-  frame at its aperture centre, with the figure's RMS and its Zernike terms. A segment's
-  despace is its piston. What the declared pose axes command is included, and shown in
-  its own column, because the wavefront carries it.
+  frame at its aperture centre, with the figure's RMS and its Zernike terms. The figure's
+  RMS is the root sum of squares of its Noll coefficients from defocus (Z4) on, over the
+  circle through the face's corners. On a round face that is the RMS of its surface error.
+  On a rectangular or hexagonal face it is not: read a surface requirement there against
+  the `figure_surface_rms` QoI, the RMS over the face itself after its own piston, tip and
+  tilt. (A flat 60 × 48 mm mirror bowed by absorbed heat reads 20.9 nm by its coefficients
+  and 15.6 nm over its face.) A segment's despace is its piston. What the declared pose
+  axes command is included, and shown in its own column, because the wavefront carries it.
 - **All field and wavelength cases**: the RMS wavefront, Maréchal Strehl and line of
   sight (µm at the detector, µrad on the sky) of every case at once.
 - The **nominal ray fan**, and the rays drawn in the viewport, tinted by the wavefront.
