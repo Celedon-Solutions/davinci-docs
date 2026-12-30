@@ -192,10 +192,11 @@ Two limits matter:
 - Settled answers are best near the defaults, because conduction is linear about each body's
   working temperature. The compile says how far off the answers can be; set the defaults where
   you need the answer.
-- While the Sun turns within one scenario step, the turn is taken evenly, in pieces of 3
-  degrees. Where the real turn is not even, thin parts in the light can be off by a few kelvins
-  during that time: give shorter steps while the attitude changes. (On a test telescope: up to
-  2.7 K on a thin baffle, and up to 0.05 K between the front and back of a mirror.)
+- While the Sun turns within one scenario step, the turn is taken as even, in pieces of 3
+  degrees, and the light in a straight line from one piece to the next. Thin parts that come
+  into the light or leave it can be off by a few kelvins during that time: give shorter steps
+  while the attitude changes. (On a test telescope: up to 2.7 K on a thin baffle, and up to
+  0.05 K between the front and back of a mirror.)
 
 ### Optics that move
 
