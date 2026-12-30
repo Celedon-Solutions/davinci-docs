@@ -182,6 +182,51 @@ if state.status == "failed":
     print(state.error.message, state.error.category)
 ```
 
+## Long tool calls
+
+You can run one of the agent's tools directly in a session, with no model deciding anything.
+A tool still running after about 100 seconds, such as a simulation setup or compile, answers
+`202` with its `runId` and keeps running.
+
+The SDKs wait for it for you, renewing the session as they go, and return the result as usual:
+
+```typescript
+await client.sessions.with(projectId, async (session) => {
+  const result = await session.invokeTool({
+    toolbox: 'Simulation',
+    tool: 'CompileSimulation',
+    params: { simulationId },
+  });
+  console.log(result.content.text);
+});
+```
+
+```python
+with client.sessions.create(project_id) as session:
+    result = session.invoke_tool(
+        toolbox="Simulation",
+        tool="CompileSimulation",
+        params={"simulationId": simulation_id},
+    )
+    print(result.content.text)
+```
+
+The SDKs stop waiting after an hour unless you give another time. The tool keeps running, and
+`getToolRun(runId)` (`get_tool_run` in Python) reads it.
+
+Over HTTP, poll the run yourself:
+
+```text
+POST /api/v2/projects/{projectId}/sessions/{sessionId}/tools/invoke       -> 202 with runId
+GET  /api/v2/projects/{projectId}/sessions/{sessionId}/tools/runs/{runId} -> status
+```
+
+`status` is `running`, `completed` or `failed`. A completed run carries the tool's result, with
+`isError` true if the tool refused. A failed run's `error` says why it could not finish. A
+finished run is kept for 30 minutes, and only while its session is open. The session stays
+open while a tool runs, but for a run that outlasts the session's grant, read the session
+(`GET /api/v2/projects/{projectId}/sessions/{sessionId}`) to renew it.
+
 ## Chats
 
 Every conversation you have with a project's agent through the API is kept as a

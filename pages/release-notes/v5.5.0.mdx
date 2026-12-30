@@ -1,0 +1,162 @@
+---
+title: 'Version 5.5.0 - Scenarios, Behaviors, Large Assemblies & a New Board Engine'
+description: 'December 31 2026'
+---
+
+## Version 5.5.0 - Scenarios, Behaviors, Large Assemblies & a New Board Engine
+
+Version 5.5 adds Scenarios that run your model against one clock, actions written as behaviors, simulation of large assemblies and more kinds of physics, a new engine for circuit boards, and an agent that keeps working after you close Davinci. Please read [Before you update](#before-you-update): some results come out differently, and some servers need a manual step.
+
+### Scenarios
+
+- Added [Scenarios](/pages/modeling/objects/scenario): run parts, behaviors, states and compiled simulations against one clock, as a mission or a day of operation
+- Each scenario has its own page with playback, plots, a 3-D view and what-if inputs
+- Finished runs are saved in the project, and marked out of date when what they read changes
+
+### Behaviors
+
+- Actions can be written as behaviors: a graph of steps with typed parameters, edited by you or the agent
+- A run view shows inputs, outputs and a trace you can replay
+- Existing actions with sequence code work as before
+
+### Simulation
+
+- For an assembly too large to solve as one piece, Set Up proposes parts to calculate once and place at every copy. Nothing changes until you confirm
+- Bolts, bonds and mates between parts are read from the CAD
+- Large thin-walled and framed structures are meshed with shells, beams and joints
+- Meshes can have up to 250,000 nodes by default, up from 50,000, if the server has the memory
+- You state the [accuracy](/pages/user-guide/views/simulation#key-results-and-trust) each result needs instead of a node count
+- Programs can read [project values, tables and environments](/pages/user-guide/views/simulation#model-inputs-and-environments)
+- Added [load cases, response spectra and fatigue life models](/pages/user-guide/views/simulation#loads-environments-and-qois)
+- Heat: bodies at any temperature, heat across gaps through struts and blankets, and models a scenario steps through hours or months
+- Optics: coronagraphs behind segmented mirrors, deformable mirrors, and optics that move in a scenario
+- [System simulations](/pages/user-guide/views/simulation#system-simulations) gain power, thermal and attitude components, and can use [reduced part models and FMUs](/pages/user-guide/views/simulation#parts-from-field-simulations-and-fmus)
+- [Verify a requirement](/pages/modeling/objects/tests#verification-by-analysis) directly from a simulation result
+- The agent can run Monte Carlo studies and design loops
+- A new 3-D results view with one colour scale, outlines and animated mode shapes
+
+### Circuit Boards
+
+- A new board engine places parts, routes, fills copper and runs design rule checks
+- Impedance-controlled nets are routed at widths computed by an electromagnetic solver
+- The agent can place parts for you
+- Component 3-D models appear on boards
+- Fabrication export gives Gerber X2 and drill files, checked against the design
+- Compile keeps your hand-drawn traces and reroutes only copper that no longer clears
+
+### CAD & Drawings
+
+- Drawings are saved documents that you edit, with sheet formats and templates
+- CAD programs can state datums, tolerances and dimensions, and STEP export carries them
+- STEP import creates and assigns the materials the file names
+- Large assemblies take less storage after their next compile
+
+### Agent
+
+- The agent goes on when you close Davinci, and tells you when it finishes, fails or has a question
+- Claude and GPT models keep their reasoning between the steps of a task
+- Replies can be as long as the model allows
+- The agent reads PDFs and text files from web addresses
+- Choose a different model profile for each chat
+- Optional sound when a reply finishes or fails
+- The agent can make a simplified analysis model of an assembly
+- Administrators can [allow or block web search domains](/pages/admin/system-settings-authentication#web-search-domains)
+
+### Modeling, Diagrams & Documents
+
+- Diagrams have new layout and line routing, and lines follow while you drag
+- Read an attribute table as a [curve](/pages/modeling/objects/attributes#interpolation)
+- [Inherit from an existing object](/pages/modeling/common/inheritance#inheriting-from-an-existing-object), and set [template objects](/pages/modeling/common/inheritance#type-level-and-subclass-template-links) for types and subclasses
+- [Change an object's subclass](/pages/modeling/common/subclasses#assigning-and-changing-a-subclass) after it is created
+- Matrices [filter by child constraints](/pages/modeling/objects/matrix#field-child-attribute-and-child-constraint-filters) and can show a [verification matrix](/pages/modeling/objects/matrix#verification-matrix)
+- [SVG, HTML and Markdown code](/pages/modeling/objects/code#svg-html-and-markdown) can show live model values
+- Inline LaTeX in documents and slides
+- Open `.doc` and `.ppt` files as editable documents and slides
+
+### Version Control, Pages & Validation
+
+- Compare your branch with another branch
+- Show or hide automatic commits in the history graph
+- Choose per project which model issues are errors, warnings or ignored
+- [Pages](/pages/editor/pages#binding-kinds) can list model issues and be previewed or viewed full screen
+- Wiring views can highlight wires on hover
+
+### Administration
+
+- Simulations and board calculations wait in a queue and run in their own containers, within the server's memory
+- Projects on a server's own disk are now kept in SeaweedFS on the same server
+- Send email through your own mail server, and keep database backups on another disk
+- Servers without internet access refuse internet features at once, and pages load nothing from other hosts
+
+### Fixes
+
+- Text typed into a circuit's source is no longer lost while it does not yet parse
+- A length Parameter used as a sketch dimension no longer makes the feature 1,000 times too small
+- `draft` follows the direction you give it
+- Exports of assemblies made of subassemblies include every part
+- Changing an attribute now marks all geometry that depends on it through other attributes
+- The document editor saves text from every kind of input
+
+### Security
+
+- Security fixes in sign-in, the web gateway, logs and third-party libraries
+
+## Before You Update
+
+Administrators: see [Updating to 5.5](/pages/admin/updating-to-5-5).
+
+**Server**
+
+- Back up the database first and follow the upgrade guide in your package
+- Docker Compose 2.24.4 or newer is required. A full package can need 70 GB of free disk during the upgrade
+- If your projects are on the server's own disk (`DATA_LOCATION=local`), they must be copied once to SeaweedFS. The installer lists the steps. Allow room for a second copy, and keep the old directory until you are sure
+- If you upgrade with `davinci update`, first set `UPDATE_HEALTH_TIMEOUT_SECONDS=900` in `envs/updater.env`
+- Web search no longer uses Google. Set `BRAVE_SEARCH_API_KEY`, or point `WEB_SEARCH_PROVIDER` at your own SearXNG
+
+**Browsers**
+
+- 3-D simulation results need a browser with WebGPU. Browsers offer it only over HTTPS or on `localhost`
+- The gateway accepts TLS 1.2 only with modern ciphers. Very old clients cannot connect
+
+**API clients**
+
+- A tool call still running after 100 seconds now answers `202` with a run instead of a result. Make your scripts poll the run
+
+**Simulations: compile each one again**
+
+{/* The words "and is marked Recompile needed" wait for approval of the change that marks older results. */}
+
+A simulation compiled before the update keeps showing the numbers of the version that compiled it, and is marked **Recompile needed**. These can come out differently:
+
+- **Radiation to surroundings, please check your earlier results:** versions 5.2.2 to 5.4.7 removed too much heat when the surroundings were much colder than the part, up to four times too much into deep space. A part that should settle at 300 K facing 4 K came out at 79 K; with surroundings 10 K colder than the part the error is half a kelvin, at 50 K it is 11 K. Simulations with `nonlinear_thermal()` were right
+- **Radiation between surfaces:** more accurate view factors. Parts side by side are no longer treated as one, and thin layers that conduct badly give different temperatures
+- **Coronagraph, round mirror:** planet exposure times come out longer, about 1.2 to 1.8 times in our test designs. Dark-hole contrast with deformable mirrors follows drift. A mirror with gaps, struts or an obstruction is now refused
+- **Mirrors with a central hole:** the hole now counts
+- **A window or flat plate alone:** its wavefront was wrong
+- **Optics figures:** the figure RMS leaves out piston, tip and tilt, and a declared detector defocus has the opposite sign
+- **Random vibration** of lightly damped parts refines its frequency steps
+- **Meshes** are sized differently, each part is checked against its CAD volume, and thin rubber bonds are meshed finer
+
+A part that nothing holds is now refused by name.
+
+**CAD**
+
+- Sweeps, pipes, helices and concave sketch arcs are now exact, so areas, volumes and masses can change slightly
+- A `loft` between sections in one plane, and a sketch given more than its plane, are now errors
+
+**Going back to 5.4.7**
+
+- Run `davinci stop` while 5.5 is installed. If you moved projects, also run `davinci storage migrate --from local --to seaweedfs --rollback`. Then run the 5.4.7 installer
+- 5.4.7 starts on the upgraded database
+- Projects moved to SeaweedFS: what you save on 5.5 is not copied back, so decide early
+- Faces and edges of assemblies compiled on 5.5 cannot be selected in 5.4.7 until compiled again
+
+## Known Limits
+
+- An assembly with repeated parts calculated once has no parameter sliders. It answers static loads, load cases, vibration modes, random vibration and thermal expansion, not shock, harmonic, transient or contact analysis
+- Doubly curved walls cannot be shells. As solids, they can exceed the node limit
+- Heat models with radiation are most accurate near their default inputs. The compile says how far off they can be
+- The autorouter can leave nets open on dense boards, and can miss length or pair limits. Check the design rule results
+- Automatic placement can put decoupling capacitors away from their pins
+- Scenarios run in the browser. Monte Carlo over scenario inputs and checking requirements from a run are [not yet available](/pages/modeling/objects/scenario#not-in-this-release)
+- While your browser is closed, the agent waits for you before running code, unless your server runs code on the back end (`USE_BACKEND_EXECUTION=1`)

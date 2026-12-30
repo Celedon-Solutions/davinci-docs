@@ -1,0 +1,155 @@
+---
+title: Updating to 5.5
+description: What changes on a self-hosted server when you update from 5.4 to 5.5
+---
+
+This page is for whoever runs a Davinci server. The exact commands for your package are in
+the installation guide that comes with it, under **Upgrade Workflow**. What changes for users
+is in the [release notes](/pages/release-notes/v5.5.0).
+
+## Before The Update
+
+- **Docker**: Docker Engine 24 or newer, with Docker Compose 2.24.4 or newer.
+- **Disk**: a package that carries all its images can need 70 GB free while the upgrade runs.
+  If your projects are on the server's own disk, you also need room for a second copy of them.
+- **Database**: back it up, and keep the file until you are sure you will not go back.
+
+  ```bash
+  sudo davinci exec -T core-database sh -c \
+    'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > davinci-before-upgrade.dump
+  ```
+
+- **Web search**: Google search keys are no longer read. Set `BRAVE_SEARCH_API_KEY` in
+  `secrets.env`, or see [Web search](#web-search).
+- **HTTPS**: 3-D simulation results need WebGPU, which browsers offer only over HTTPS or on
+  `localhost`. The gateway accepts TLS 1.2 only with ciphers that have forward secrecy and
+  authenticated encryption, so very old clients cannot connect.
+- **Automatic updates**: if you update with `davinci update`, put
+  `UPDATE_HEALTH_TIMEOUT_SECONDS=900` in `envs/updater.env` first. The 5.4 updater otherwise
+  gives up after 120 seconds and goes back.
+
+## Run The Update
+
+Run the new package's installer, then `davinci restart`, `davinci status` and
+`davinci health`. The installer keeps your secrets and overrides. Your language model settings
+carry over.
+
+## Move Projects Off The Server's Disk
+
+This applies only if `envs/davinci.env` says `DATA_LOCATION=local`. 5.5 keeps projects in
+SeaweedFS, a storage service that runs on the same server. The installer lists these steps,
+and refuses `--auto-start` before it changes anything. Run them after the installer and before
+the restart:
+
+```bash
+# Lists what will be copied and the space it needs. Changes nothing.
+sudo davinci storage migrate --from local --to seaweedfs --dry-run
+
+# Stops Davinci, copies and verifies every file, then switches to SeaweedFS
+sudo davinci storage migrate --from local --to seaweedfs --execute
+```
+
+The old directory is only read. Keep it until you are sure you will not go back.
+
+Afterwards the database's backups do not include the project files. Back up the `seaweedfs`
+folder in your data directory as well, with Davinci stopped or from a snapshot of the disk.
+
+Installations that keep projects on AWS or Google Cloud storage have nothing to move.
+
+## New Services
+
+| Service | What it does |
+|---|---|
+| `seaweedfs` | Keeps the project files, on installations that store them on the server. Its port is open only on the server itself; browsers move files through Davinci's gateway with signed links |
+| `hatchet` | The queue for simulations and other long calculations, with a database of its own in PostgreSQL. At most 1 GB |
+| `runner` | Starts a container for each calculation |
+| `routing-worker` | Background work of the Routing Server. At most 2 GB |
+| `runner-gateway` | The Routing Server's connection to the Runner. At most 1 GB |
+
+A few more containers prepare these when Davinci starts and then exit.
+
+**Docker socket.** `runner` and `package-index` use the Docker socket, as `cad-service` and
+`code-runner` already do. The server's own Runner runs only jobs that live in containers of
+their own. A simulation's container cannot reach the internet or your network.
+
+No new port is open to users: they still reach Davinci on 80 and 443.
+
+## Memory For Simulations
+
+One simulation may use the server's memory less 16 GB, at least half of it and at most 48 GB:
+16 GB on a server with 32, and 48 GB on one with 64. A calculation that does not fit beside
+the others waits, and says **Waiting for compute**.
+
+`DAVINCI_RUNNER_SERVICE_MEMORY_BYTES` in `envs/production/overrides.env` changes how much all
+calculation containers may take together. A calculation larger than that share still runs,
+alone.
+
+## New Settings
+
+Put these in `envs/production/overrides.env`, and passwords and keys in
+`envs/production/secrets.env`. Apply them with `davinci start`.
+
+### Your Own Mail Server
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and
+`EMAIL_FROM_ADDRESS`. With `SMTP_HOST` empty, mail goes through Microsoft 365 as before, or
+not at all.
+
+### Database Backups On Another Disk
+
+With SeaweedFS the database backups are on the same disk as the projects unless you move them.
+Set `DATABASE_BACKUP_DIR` to a directory on another disk or a mounted share, writable by user
+id 70:
+
+```bash
+sudo install -d -o 70 -g 70 -m 700 /mnt/backup/davinci
+echo 'DATABASE_BACKUP_DIR=/mnt/backup/davinci' | sudo tee -a /opt/davinci/envs/production/overrides.env
+sudo davinci start
+```
+
+### Web Search
+
+`WEB_SEARCH_PROVIDER` is `brave` (the default, with `BRAVE_SEARCH_API_KEY`), `searxng` (your
+own instance at `SEARXNG_URL`, with `json` in its search formats) or `none`.
+
+### Servers Without Internet Access
+
+A package made for servers without internet sets `AIRGAPPED=true`. What exists only on the
+internet is then refused at once, by name: public AI models, Brave search, Digi-Key, Onshape,
+email through Microsoft 365, and sign-in with Google or Microsoft. Pages load everything from
+your server. Services on your own network still work: an AI gateway, your mail server, a
+SearXNG instance, your sign-in provider and a package index (`PIP_INDEX_URL`,
+`NPM_CONFIG_REGISTRY`).
+
+A new installation from such a package that carries the runtime images runs users' code on
+the server (`USE_BACKEND_EXECUTION=1`). An upgrade leaves that setting as it was; while it is
+off, Python cannot run. In both cases the installer cuts users' code off from your network
+(`EXECUTION_NETWORK_INTERNAL=true`), unless you have set that yourself or named a package
+index.
+
+## What Users Notice
+
+- Simulations compiled before the update keep their old numbers until compiled again.
+- 3-D simulation results need WebGPU over HTTPS.
+- The agent goes on working when its user closes Davinci, and can send e-mail about it. See
+  [When a run is interrupted](/pages/editor/agent/agents#when-a-run-is-interrupted).
+- Some results, diagrams and CAD behave differently. See the
+  [release notes](/pages/release-notes/v5.5.0#before-you-update).
+
+## Going Back To 5.4
+
+1. With 5.5 still installed, run `sudo davinci stop`. It removes everything 5.5 started.
+2. If you moved projects, also run
+   `sudo davinci storage migrate --from local --to seaweedfs --rollback`.
+3. Run the previous package's installer, then `sudo davinci restart` and `sudo davinci health`.
+
+A 5.4 release starts on the upgraded database as it is. Projects saved on 5.5 stay in
+SeaweedFS and are not copied back, so decide early. Faces and edges of assemblies compiled on
+5.5 cannot be selected in 5.4 until compiled again. Releases before 5.4 need the database
+backup from before the upgrade.
+
+If you ran the old installer first after moving projects, set `DATA_LOCATION=local` in
+`envs/davinci.env` and run that installer once more before you start anything.
+
+If the 5.4 updater went back by itself, or 5.5 was not stopped first, services that only 5.5
+has are still running. The installation guide lists the commands that remove them.

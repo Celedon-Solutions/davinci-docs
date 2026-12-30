@@ -27,13 +27,22 @@ Stop an agent to add more context, provide clarifications, or redirect if it has
 
 ### When A Run Is Interrupted
 
-An agent keeps working on the server when the browser's connection drops:
+An agent keeps working on the server when you close Davinci, your computer sleeps or your connection drops:
 
 - Refreshing the page or a brief connection drop does not stop the agent. When the page reconnects, the chat shows the run as it is, including tool calls in progress and the text written so far.
-- If the connection stays away for more than a minute, the agent pauses. Press **Play** to carry it on.
+- If you stay away, the run goes on without your browser, and returns to it when you come back. The conversation says from when to when it went on without you.
+- When you have the project open nowhere and a run finishes, fails or needs you, you get a notification on the site and, by your notification settings, an e-mail (if your server can send mail).
+- Without a browser, a run stops after 500 steps of its own, says so, and goes on with your next message.
 - If the project's server restarts, the tab reopens the project by itself and carries on the agents that were running in it. A chat opened in another tab after the restart shows the run paused; press **Play** to carry it on.
 
-Before carrying on, the agent is told its run was interrupted, so it checks what its last step left behind instead of repeating it.
+To have the agent pause instead when you leave, turn off **Keep working when I leave** in your settings. It is on by default. A run paused this way carries on when you open the conversation again.
+
+**Code that needs your browser.** Code objects, actions, custom tools and scenarios that the agent runs go to your browser, unless the server runs code itself. Your administrator sets this with `USE_BACKEND_EXECUTION`:
+
+- `1`: the server runs that code while you are away, and the run does not wait.
+- `0` (the default): the run waits at that step until you are back, and tells you it is waiting.
+
+When a run has been interrupted, the agent is told so before it carries on, so it checks what its last step left behind instead of repeating it.
 
 ### Providing Context
 

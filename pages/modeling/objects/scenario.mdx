@@ -44,7 +44,7 @@ The **Setup** tab holds the scenario's definition as JSON:
 - **Inputs**: values the page can vary, each with a unit and bounds, taken from an attribute, a requirement's value, or a plain number.
 - **Participants**: the parts or assemblies taking part, with their behaviors, the attributes coupled to world signals (measured or commanded), whether their states run as a state machine, their CAD, and the joints signals drive.
 - **Processes**: actions or state machines that run at the scenario's own level, with no part.
-- **Twins** and **systems**: compiled simulations evaluated during the run.
+- **Twins** and **systems**: compiled simulations evaluated during the run. A twin can also be an assembly simulation with [parts calculated once](/pages/user-guide/views/simulation#assemblies-and-large-structures), a [heat model through time](/pages/user-guide/views/simulation#heat) or [optics that move](/pages/user-guide/views/simulation#optics-that-move).
 - **Data** and **realizations**: reference and table data, and how abstract actions are carried out.
 
 Each problem the strict reading finds is marked on its line. While a problem stands, the page says why there is no run, naming the problem and its line, and the run starts again once it is fixed.

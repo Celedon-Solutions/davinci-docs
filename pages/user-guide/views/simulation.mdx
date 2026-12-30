@@ -90,8 +90,9 @@ qoi("at 5 ms", kind="dynamic_displacement_at_time", time=quantity(5, "ms")),
 
 ### Setup controls
 
-**Geometry**: pick the object to simulate. Assemblies export as one multi-body STEP
-(bodies become `part_1..part_N`; touching bodies bond).
+**Geometry**: pick the object to simulate. An assembly is meshed with all its bodies
+(see "Assemblies and large structures"). Bodies carry their CAD names, as in
+`select.part("bracket")` (a body nobody named is `part_1`), and touching bodies bond.
 
 **Accuracy**: there is no node count to set. The mesh is sized by each QoI's `mesh_tol`
 and `compile_tol` in the BC program (see "Key results and trust"); a part that needs
@@ -107,21 +108,114 @@ negative (the compiler will not silently ignore an input it does not consume).
 **Compile**: builds the certified Solution Space. Progress streams into the
 diagnostics panel; when it lands the status chip turns **LIVE**.
 
-**Staleness**: the object tracks what its setup consumed (geometry source, project
-materials, unit definitions, the program, mesh settings). When any of those change,
-a **SETUP STALE** or **LIVE STALE** chip appears with the reason, and a compile of a
-changed program or geometry is refused until you set up again.
+**Out of date**: the object tracks what its setup consumed (geometry source, project
+materials, unit definitions, the program, mesh settings). When the setup no longer matches,
+the view says **Setup out of date**: press **Set Up**, then **Compile**. When only the
+compiled results are behind, it says **Recompile needed**: press **Compile**. The reason is
+given with it. Results that are out of date can still be read, with that warning. The system
+explorer calls the same two states **SETUP STALE** and **LIVE STALE**.
+
+{/* Publish the next paragraph only once the change that marks older results is in 5.5 (waiting for approval). */}
+
+**Recompile needed** also appears after an update of Davinci, on a simulation compiled by an
+earlier version whose numbers can differ from today's. It keeps showing the old numbers until
+you compile it again.
+
+### Assemblies and large structures
+
+An assembly is simulated as one piece unless you choose otherwise. `select.interface("plate.mount")`
+selects a mate of the assembly, to hold or load it. A part that nothing holds is refused by
+name.
+
+**Parts calculated once (Reduce products).** A part placed many times, such as a mirror
+segment or a panel, can be calculated once and placed at every copy. **Set Up** proposes
+which parts, in the Setup panel under **Reduce products**, with what the model needs as one
+piece and with them reduced. Nothing changes until you confirm: tick the parts, press
+**Reduce these**, and set up again. **Keep as one piece** undoes it. A part whose copies the
+program holds or loads by name stays whole, and at least one part has to stay whole for the
+others to sit on. On this route bolts, bonds and mates between the parts are read from the CAD.
+
+Such a simulation answers static load cases, vibration modes, random vibration and thermal
+expansion, with each error, per copy and for the rest. It has no sliders, and it refuses
+shock, harmonic, transient, contact and nonlinear heat analyses and optical trains by name.
+Radiation is linear about `linearize_at=`, and a case that leaves its `band=` is marked not
+certified. A requirement or test reads an answer by its load case's name, as in
+`[simulation](case="lift").qoi`. Where the program names no node budget, the mesh of the parts
+that are not reduced is doubled until the first five modes and the largest displacements move
+by less than 1%, at most three times; the answers say where it stopped.
+
+**Shells, beams and joints.** When solid elements fine enough for the thin and slender bodies
+would pass the node limit, and the program asks only for what shells and beams compute, thin
+walls are meshed as shells and slender members as beams. In a large frame, the fittings the
+members run into become joints (one node with the fitting's mass and estimated flexibility).
+Ask the agent to set a body's kind (`solid`, `shell`, `beam` or `joint`) if you need to.
+
+- Shells take planar, cylindrical and conical walls of one thickness.
+- A model with shells or beams does not take radiation exchange, solar loads, transient
+  structural, acoustic, contact or nonlinear material analyses.
+- A joint carries no heat capacity, so a transient heat run on a model with joints is refused.
+
+**Left out, or taken as a mass.** You can ask the agent to leave parts out (cables, covers,
+labels), or to take a unit that is only carried (an instrument, a wheel, a box) as one rigid
+body with the mass and inertia of its real parts. The setup lists each. A rigid body is drawn
+and moves with the results. It carries no stress: it is grey in a stress field, and the legend
+says why. Planes and boxes do not find its faces; select it by name, as in
+`select.part("imager")`.
+
+**Limits.** A mesh has at most 250,000 nodes unless your administrator changes the limit, and
+less where the server's memory holds less: a 32 GB server holds about 162,000. A model that is
+too large is refused by name, with the parts that need the most room. A simulation that waits
+for memory or a free worker says **Waiting for compute**.
+
+### Heat
+
+- **Any temperature.** Temperatures are in kelvin, and in a steady simulation `radiation()`
+  and `radiation_exchange()` without `linearize_at=` follow T⁴ at any of them. Put bodies that see
+  each other into one `radiation_exchange()`. A transient, and a model with shells or beams,
+  linearizes radiation about `linearize_at=`.
+- **Across gaps.** `heat_link(a, b, conductance=)` joins two faces that do not touch (a strut,
+  a strap, bolts). `per_area=` goes straight across facing walls (a gap filler), and
+  `emittance=` is a blanket or a bare gap that radiates.
+- **Through time.** Return `time_model(tolerance=, shortest=)` to get a small model that a
+  [scenario](/pages/modeling/objects/scenario) steps through hours or months.
+  `control(name, default=, range=, unit=)` is a value set while time runs, such as a heater's
+  power. Declare `mean_temperature` or `temperature_difference` QoIs; the compile says the
+  error of each. Such a model carries temperatures only, with constant material properties.
+- **In a scenario.** The simulation is a twin with `"time"`, started settled
+  (`{"start": "rest"}`) or at one temperature. It advances with the scenario's clock, the
+  scenario's code sets the controls at each step, and signals turn the Sun.
+- **Sunlight.** `solar_flux()` casts the model's own shadows. In a model through time, write
+  the Sun's direction with `param()` angles: it is traced for the direction at every instant.
+
+Two limits matter:
+
+- Settled answers are best near the defaults, because conduction is linear about each body's
+  working temperature. The compile says how far off the answers can be; set the defaults where
+  you need the answer.
+- While the Sun turns within one scenario step, the turn is taken evenly, in pieces of 3
+  degrees. Where the real turn is not even, thin parts in the light can be off by a few kelvins
+  during that time: give shorter steps while the attitude changes. (On a test telescope: up to
+  2.7 K on a thin baffle, and up to 0.05 K between the front and back of a mirror.)
+
+### Optics that move
+
+Return `optics_model()` with an optics train, and a scenario can move any mirror, lens face,
+segment or the detector at every instant. It answers with the wavefront, pointing, starlight
+and, with a coronagraph, the dark hole. Its `motion=`, `rotation=`, `figure=` and
+`wavefront=` ranges are what the answers are promised for.
+
+A coronagraph behind a segmented mirror (`segment_telescope()` with `coronagraph()`) has its
+mask designed on the array of hexagons, gaps included, and says how contrast changes as the
+segments drift. A `deformable_mirror()` digs the dark hole. A coronagraph on a round pupil
+refuses gaps, struts and obstructions.
 
 ### Advanced capabilities
 
-Four admin feature flags decide what the setup offers an author: Class B fragments
-(dynamics, transient thermal and structural, flow, acoustics), optics (optical surfaces and trains) and
-system simulations (see "System simulations") are on by default — every capability they
-offer has an analytic anchor on a converged mesh, a passing authoring brief, kernel
-parity and an explorer panel; a deployment may still switch them off. Geometry axes
-(uniform scale, stretch and CAD parameter families) stay off until the family route's
-mesh convergence is measured. The flags gate authoring reach — a program that already
-declares a gated fragment, or defines `system()`, still sets up, compiles and runs.
+Dynamics, transient thermal and structural, flow, acoustics, optics and system simulations
+(see "System simulations") are always offered. Geometry axes (uniform scale, stretch and CAD
+parameter families) stay behind an admin feature flag, off by default. The flag gates what
+the setup offers an author; a program that already declares such an axis still sets up,
+compiles and runs.
 
 ### Model inputs and environments
 
@@ -197,6 +291,13 @@ Beyond the basic loads, a field program has these declarations:
 
 The explorer runs the same online solver as the server: every slider drag re-solves
 the reduced system in well under a millisecond and repaints the surface.
+
+The 3-D view needs a browser with WebGPU. Browsers offer WebGPU only over HTTPS or on
+`localhost`, so on a server reached over plain HTTP the view does not start.
+
+Results open with outlines on, and a mode shape swings as soon as you choose it. Every field
+is painted on one colour scale, from blue through green to red; signed displacements keep
+zero in the middle.
 
 ### Parameters and fields
 
@@ -339,7 +440,7 @@ about 2.8 times the nodes. The setup report lists each QoI's two tolerances and 
 its mesh error can be measured.
 
 **Mesh convergence** is measured separately from the certificate. A compile meshes the
-part with quadratic tetrahedra at the deployment's start budget and adapts the mesh to
+part with quadratic tetrahedra (or shells and beams, see above) at the deployment's start budget and adapts the mesh to
 the declared QoIs (adjoint-based error indicators, two or three remesh loops, at least
 two elements through every wall the budget allows; the size field is smoothed and
 graded, mirrored across the part's own symmetry planes and kept within about a 3:1
@@ -358,6 +459,8 @@ the "What these numbers rest on" panel, in each QoI export row and in
   stopped the growth first. The QoI is still served, with its estimated error and about
   how many nodes would meet its tolerance. Loosen `mesh_tol`, refine the part that drives
   it with `partMeshRefine`, or ask your administrator to raise the node cap.
+- *levels agree* — the mesh levels compared already agree ten times closer than `mesh_tol`.
+  The error is given as "at most", and no finer mesh is made.
 - *mesh-dependent* — a peak stress on a rigid `fix()` (or one that does not converge at a
   sharp re-entrant corner) is a singularity of the model and grows without bound under
   refinement. It never drives the mesh growth, and it is served with its measured drift,
@@ -366,8 +469,8 @@ the "What these numbers rest on" panel, in each QoI export row and in
 - *not measured* — optics, optical-surface, electromagnetic and transient structural
   QoIs have no direct solve on a bare mesh yet, and a geometry family meshes each
   geometry itself; their certificate still holds, their discretisation error is not
-  measured. Assemblies and flow studies keep a uniform mesh, which is still measured and
-  grows uniformly.
+  measured. Flow studies, and assemblies of solids meshed as one piece, keep a uniform mesh,
+  which is still measured and grows uniformly.
 
 The compile tolerance is reported the same way: *met* or *unmet* against the gate's
 direct solves (or a certified bound, where a Class A certificate covers the QoI), or
@@ -684,6 +787,12 @@ objects in your project and walks through the rest of the chain.
 numbers come from the same point evaluator the explorer uses, so what it reports is
 what you see.
 
+The agent can also run a Monte Carlo study of the requirements bound to a simulation
+(`RunMonteCarlo`, the probability each is met when inputs vary), loop over a design until they
+pass (`RunDesignLoop`), and make a simplified model of an assembly for an analysis
+(`SimplifyAssembly`: you say which parts become one body, and outline, mass and heat capacity
+come from the real parts).
+
 On a system simulation, `SetupSimulation` with `requestedPhysics` naming any of
 `multibody`, `network`, `controls`, `linear_analysis` and `contact_dynamics` has the system
 program written from the request and the linked assembly, and sets it up.
@@ -768,9 +877,9 @@ the program itself — are the staleness path: the object is still served, with 
 warning that names the reason and the object that moved (the geometry, the material,
 the behavior or the source system simulation, by name).
 
-**Refresh.** A stale simulation shows **Refresh** beside its stale chip in the setup
-view and the system explorer. One click sets it up again, compiles it and, for a system
-simulation, re-runs the points requested of the previous compile (the most recent
+**Refresh.** A stale system simulation shows **Refresh** beside its stale chip in the system
+explorer. One click sets it up again, compiles it and re-runs the points requested of the
+previous compile (the most recent
 twelve, each scenario, point and kind once), since a compile replaces the runs with its
 own. A point the new setup no longer accepts, such as one outside a changed parameter
 range, is skipped and said in the status line rather than forced. The agent's stale

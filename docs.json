@@ -72,8 +72,8 @@
     "navbar": {
         "links": [
             {
-                "label": "v5.4.7",
-                "href": "/pages/release-notes/v5.4.7"
+                "label": "v5.5.0",
+                "href": "/pages/release-notes/v5.5.0"
             },
             {
                 "label": "Celedon Solutions",
@@ -389,7 +389,8 @@
                         "pages": [
                             "pages/admin/usage-and-billing",
                             "pages/admin/system-settings-authentication",
-                            "pages/admin/operations"
+                            "pages/admin/operations",
+                            "pages/admin/updating-to-5-5"
                         ]
                     },
                     {
@@ -438,10 +439,11 @@
                 "group": "Release Notes",
                 "icon": "clock",
                 "pages": [
-                    "pages/release-notes/v5.4.7",
+                    "pages/release-notes/v5.5.0",
                     {
                         "group": "Prior Versions",
                         "pages": [
+                            "pages/release-notes/v5.4.7",
                             "pages/release-notes/v5.4.6",
                             "pages/release-notes/v5.4.5",
                             "pages/release-notes/v5.4.4",
